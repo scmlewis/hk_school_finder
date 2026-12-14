@@ -141,7 +141,7 @@ const FilterBar: React.FC = () => {
         locating: '定位中...',
         locationDetected: '已偵測位置',
         filtersBtn: '篩選',
-        tips: '💡 建議先用學校級別和地區關鍵字，再搭配宗教/資助類別縮小結果。',
+        tips: '建議先選擇學校級別和地區，再搭配資助類別或宗教縮小範圍。',
         district: '地區',
         noLimit: '不限',
         notApplicable: '不適用',
@@ -171,7 +171,7 @@ const FilterBar: React.FC = () => {
         locating: 'Locating...',
         locationDetected: 'Location detected',
         filtersBtn: 'Filters',
-        tips: '💡 Start with level + keyword search, then narrow with religion/financing filters.',
+        tips: 'Start with school level and district, then refine by financing type or religion.',
         district: 'District',
         noLimit: 'No Limit',
         notApplicable: 'Not Applicable',
@@ -1085,26 +1085,39 @@ const FilterBar: React.FC = () => {
     </div>
   );
 
+  useEffect(() => {
+    if (!filterBarOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFilterBarOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [filterBarOpen, setFilterBarOpen]);
+
   return (
     <>
       {filterBarOpen && (
-        <div className="hidden md:block absolute top-24 sm:top-28 left-2 z-30 max-w-xs w-full">
-            <div className="rounded-2xl shadow-2xl border border-outline-variant overflow-hidden bg-surface-container max-h-[calc(100vh-8rem)] flex flex-col">
-            <div className="px-4 py-3 border-b border-outline-variant bg-surface-container-high flex items-center justify-between flex-shrink-0">
-              <p className="text-xs font-bold uppercase tracking-wider text-on-surface-variant">{t.title}</p>
+        <aside
+          aria-label={t.title}
+          className="hidden md:block absolute top-[132px] left-3 z-30 w-[360px]"
+        >
+          <div className="glass-panel rounded-2xl overflow-hidden max-h-[calc(100dvh-190px)] flex flex-col">
+            <div className="px-4 py-3 border-b border-white/10 bg-surface-container-low/60 flex items-center justify-between flex-shrink-0">
+              <p className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">{t.title}</p>
               <button
+                type="button"
                 onClick={() => setFilterBarOpen(false)}
-                className="p-1 rounded-full hover:bg-surface-container-highest text-on-surface-variant transition-colors"
+                className="p-1.5 rounded-lg hover:bg-white/10 text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer"
                 aria-label={language === 'zh' ? '關閉篩選' : 'Close filters'}
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="overflow-y-auto flex-1">
+            <div className="overflow-y-auto flex-1 panel-scroll">
               {panelContent}
             </div>
           </div>
-        </div>
+        </aside>
       )}
 
       {filterBarOpen && (
@@ -1112,28 +1125,30 @@ const FilterBar: React.FC = () => {
           <button
             type="button"
             aria-label="Close filters"
-            className="fixed inset-0 z-40 bg-black/45 md:hidden"
+            className="fixed inset-0 z-40 bg-black/55 backdrop-blur-xs md:hidden"
             onClick={() => setFilterBarOpen(false)}
           />
-          <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 px-2 sm:px-3 pb-2 sm:pb-3">
-            <div className="bg-surface-container border border-outline-variant rounded-t-2xl rounded-b-2xl overflow-hidden shadow-2xl max-h-[75vh]">
-              <div className="flex items-center justify-between px-3 sm:px-4 py-2 sm:py-3 border-b border-outline-variant bg-surface-container-high">
-                <p className="text-xs sm:text-sm font-bold text-on-surface tracking-wide uppercase">{t.title}</p>
+          <aside
+            aria-label={t.title}
+            className="md:hidden fixed bottom-0 left-0 right-0 z-50 px-2.5 pb-2.5"
+          >
+            <div className="glass-panel rounded-2xl overflow-hidden max-h-[78dvh] flex flex-col">
+              <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 bg-surface-container-low/60 flex-shrink-0">
+                <p className="text-xs font-semibold text-on-surface tracking-wider uppercase">{t.title}</p>
                 <button
                   type="button"
                   onClick={() => setFilterBarOpen(false)}
-                  className="w-8 sm:w-9 h-8 sm:h-9 rounded-full bg-surface-container-high text-on-surface-variant flex items-center justify-center cursor-pointer hover:bg-surface-container-highest transition-colors flex-shrink-0"
+                  aria-label={language === 'zh' ? '關閉篩選' : 'Close filters'}
+                  className="w-8 h-8 rounded-xl bg-surface-container-high text-on-surface-variant hover:text-on-surface flex items-center justify-center cursor-pointer hover:bg-surface-container-highest transition-colors flex-shrink-0"
                 >
-                  <X className="w-3.5 sm:w-4 h-3.5 sm:h-4" />
+                  <X className="w-4 h-4" />
                 </button>
               </div>
-              <div className="max-h-[calc(75vh-50px)] overflow-y-auto p-2 sm:p-3">
-                <div className="rounded-2xl border border-outline-variant bg-surface-container">
-                  {panelContent}
-                </div>
+              <div className="flex-1 overflow-y-auto panel-scroll">
+                {panelContent}
               </div>
             </div>
-          </div>
+          </aside>
         </>
       )}
     </>

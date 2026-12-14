@@ -5,10 +5,9 @@ import { X, School as SchoolIcon, MapPin, List as ListIcon } from 'lucide-react'
 import { useStore } from '../store';
 import { School } from '../types';
 import SchoolCard from './SchoolCard';
-import { SkeletonListCard } from './Skeleton';
 import { cn } from '../utils';
 
-const CARD_HEIGHT = 88;
+const CARD_HEIGHT = 94;
 const PANEL_WIDTH = 360;
 
 interface SchoolRowProps {
@@ -23,25 +22,43 @@ function SchoolRow({ index, style, schools, selectedSchoolId, onSchoolClick }: S
   const school = schools[index];
   const isSelected = school['School No.'] === selectedSchoolId;
   return (
-    <SchoolCard
-      school={school}
-      isSelected={isSelected}
-      onClick={() => onSchoolClick(school)}
-      style={{ ...style, paddingLeft: 8, paddingRight: 8, paddingBottom: 6 }}
-    />
+    <div style={{ ...style, paddingLeft: 10, paddingRight: 10, paddingBottom: 8 }}>
+      <SchoolCard
+        school={school}
+        isSelected={isSelected}
+        onClick={() => onSchoolClick(school)}
+      />
+    </div>
   );
 }
 
-function ListContent({ availableHeight, isLoaded, filteredSchools, totalCount, t, onClose }: {
+function ListContent({
+  availableHeight,
+  filteredSchools,
+  totalCount,
+  t,
+  onClose,
+}: {
   availableHeight: number;
-  isLoaded: boolean;
   filteredSchools: any[];
   totalCount: number;
-  t: { noResults: string; schools: string; title: string; showing: string; of: string; close: string; viewport: string; all: string };
+  t: {
+    noResults: string;
+    schools: string;
+    title: string;
+    showing: string;
+    of: string;
+    close: string;
+    viewport: string;
+    all: string;
+  };
   onClose: () => void;
 }) {
-  const { selectedSchool, setSelectedSchool, language, listFilterMode, setListFilterMode } = useStore();
-  const listRef = useRef<{ element: HTMLDivElement | null; scrollToRow: (config: { align?: string; behavior?: string; index: number }) => void } | null>(null);
+  const { selectedSchool, setSelectedSchool, listFilterMode, setListFilterMode } = useStore();
+  const listRef = useRef<{
+    element: HTMLDivElement | null;
+    scrollToRow: (config: { align?: string; behavior?: string; index: number }) => void;
+  } | null>(null);
 
   const selectedIndex = filteredSchools.findIndex(
     (s) => s['School No.'] === selectedSchool?.['School No.']
@@ -53,9 +70,12 @@ function ListContent({ availableHeight, isLoaded, filteredSchools, totalCount, t
     }
   }, [selectedIndex]);
 
-  const handleSchoolClick = useCallback((school: any) => {
-    setSelectedSchool(school);
-  }, [setSelectedSchool]);
+  const handleSchoolClick = useCallback(
+    (school: any) => {
+      setSelectedSchool(school);
+    },
+    [setSelectedSchool]
+  );
 
   const selectedSchoolId = selectedSchool?.['School No.'] ?? null;
 
@@ -65,25 +85,26 @@ function ListContent({ availableHeight, isLoaded, filteredSchools, totalCount, t
     onSchoolClick: handleSchoolClick,
   } as any;
 
-  const HEADER_HEIGHT = 52;
-  const COUNT_HEIGHT = 36;
-  const listHeight = availableHeight - HEADER_HEIGHT - COUNT_HEIGHT;
+  const HEADER_HEIGHT = 54;
+  const COUNT_HEIGHT = 38;
+  const listHeight = Math.max(160, availableHeight - HEADER_HEIGHT - COUNT_HEIGHT);
 
   return (
     <div className="flex flex-col h-full">
-      <div className="px-4 py-2.5 border-b border-outline/10 flex items-center justify-between flex-shrink-0 bg-surface-container-high rounded-t-2xl">
+      <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between flex-shrink-0 bg-surface-container-low/60">
         <div className="flex items-center gap-2">
-          <SchoolIcon className="w-4 h-4 text-on-surface-variant" />
-          <p className="text-sm font-semibold text-on-surface">{t.title}</p>
+          <SchoolIcon className="w-4 h-4 text-primary" />
+          <p className="text-sm font-semibold text-on-surface tracking-tight">{t.title}</p>
         </div>
         <div className="flex items-center gap-1.5">
-          <div className="rounded-full bg-surface-container p-0.5 flex gap-0.5 border border-outline/10">
+          <div className="rounded-xl bg-surface-container-low p-0.5 flex gap-0.5 border border-white/5">
             <button
+              type="button"
               onClick={() => setListFilterMode('viewport')}
               className={cn(
-                "px-2 py-1 rounded-full text-[10px] font-semibold transition-colors flex items-center gap-1",
+                'px-2 py-1 rounded-lg text-[11px] font-medium transition-all flex items-center gap-1 cursor-pointer',
                 listFilterMode === 'viewport'
-                  ? 'bg-primary text-on-primary'
+                  ? 'bg-primary text-on-primary font-semibold'
                   : 'text-on-surface-variant hover:text-on-surface'
               )}
               title={t.viewport}
@@ -92,11 +113,12 @@ function ListContent({ availableHeight, isLoaded, filteredSchools, totalCount, t
               <span className="hidden sm:inline">{t.viewport}</span>
             </button>
             <button
+              type="button"
               onClick={() => setListFilterMode('all')}
               className={cn(
-                "px-2 py-1 rounded-full text-[10px] font-semibold transition-colors flex items-center gap-1",
+                'px-2 py-1 rounded-lg text-[11px] font-medium transition-all flex items-center gap-1 cursor-pointer',
                 listFilterMode === 'all'
-                  ? 'bg-primary text-on-primary'
+                  ? 'bg-primary text-on-primary font-semibold'
                   : 'text-on-surface-variant hover:text-on-surface'
               )}
               title={t.all}
@@ -106,8 +128,9 @@ function ListContent({ availableHeight, isLoaded, filteredSchools, totalCount, t
             </button>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-full hover:bg-surface-container-highest text-on-surface-variant transition-colors"
+            className="p-1.5 rounded-lg hover:bg-white/10 text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer"
             aria-label={t.close}
           >
             <X className="w-4 h-4" />
@@ -115,23 +138,19 @@ function ListContent({ availableHeight, isLoaded, filteredSchools, totalCount, t
         </div>
       </div>
 
-      <div className="px-3 py-2 border-b border-outline/10 flex-shrink-0">
-        <p className="text-xs text-on-surface-variant font-medium">
-          {t.showing} <span className="text-on-surface font-semibold">{filteredSchools.length.toLocaleString()}</span> {t.of} {totalCount.toLocaleString()} {t.schools}
+      <div className="px-4 py-2 border-b border-white/5 flex-shrink-0">
+        <p className="text-xs text-on-surface-variant font-medium tabular-nums">
+          {t.showing}{' '}
+          <span className="text-on-surface font-semibold">{filteredSchools.length.toLocaleString()}</span>{' '}
+          {t.of} {totalCount.toLocaleString()} {t.schools}
         </p>
       </div>
 
-      <div className="flex-1 overflow-hidden">
-        {!isLoaded ? (
-          <div className="p-3 space-y-2">
-            {Array.from({ length: 8 }).map((_, i) => (
-              <SkeletonListCard key={i} />
-            ))}
-          </div>
-        ) : filteredSchools.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full px-4 gap-2">
-            <SchoolIcon className="w-8 h-8 text-outline-variant" />
-            <p className="text-sm text-on-surface-variant text-center">{t.noResults}</p>
+      <div className="flex-1 overflow-hidden pt-2">
+        {filteredSchools.length === 0 ? (
+          <div className="flex flex-col items-center justify-center h-full px-6 gap-2 text-center">
+            <SchoolIcon className="w-8 h-8 text-outline" />
+            <p className="text-sm text-on-surface-variant">{t.noResults}</p>
           </div>
         ) : (
           <List
@@ -150,7 +169,6 @@ function ListContent({ availableHeight, isLoaded, filteredSchools, totalCount, t
 
 export default function ListPanel() {
   const { filteredSchools, language, setListPanelOpen, mapBounds, listFilterMode } = useStore();
-  const [isLoaded, setIsLoaded] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerHeight, setContainerHeight] = useState(600);
 
@@ -181,12 +199,6 @@ export default function ListPanel() {
   }, [dedupedSchools, listFilterMode, mapBounds]);
 
   useEffect(() => {
-    setIsLoaded(false);
-    const timer = setTimeout(() => setIsLoaded(true), 200);
-    return () => clearTimeout(timer);
-  }, [displayedSchools]);
-
-  useEffect(() => {
     const updateHeight = () => {
       if (containerRef.current) {
         setContainerHeight(containerRef.current.clientHeight);
@@ -198,34 +210,54 @@ export default function ListPanel() {
   }, []);
 
   const t = language === 'zh'
-    ? { noResults: '沒有符合條件的學校', schools: '所學校', title: '學校列表', showing: '顯示', of: '/', close: '關閉列表', viewport: '地圖範圍', all: '全部' }
-    : { noResults: 'No schools match your filters', schools: 'schools', title: 'School List', showing: 'Showing', of: 'of', close: 'Close list', viewport: 'Viewport', all: 'All' };
+    ? {
+        noResults: '沒有符合條件的學校',
+        schools: '所學校',
+        title: '學校列表',
+        showing: '顯示',
+        of: '/',
+        close: '關閉列表',
+        viewport: '地圖範圍',
+        all: '全部',
+      }
+    : {
+        noResults: 'No schools match your filters',
+        schools: 'schools',
+        title: 'Schools',
+        showing: 'Showing',
+        of: 'of',
+        close: 'Close list',
+        viewport: 'In view',
+        all: 'All',
+      };
 
   const handleClose = () => setListPanelOpen(false);
 
   return (
     <>
-      {/* Desktop: floating card over map */}
-      <div
+      {/* Desktop: floating right panel */}
+      <aside
         ref={containerRef}
-        className="hidden md:flex fixed top-[60px] right-3 bottom-3 z-40 bg-surface-container border border-outline-variant rounded-2xl shadow-2xl flex-col overflow-hidden"
+        aria-label={t.title}
+        className="hidden md:flex fixed top-[76px] right-3 bottom-3 z-40 glass-panel rounded-2xl flex-col overflow-hidden"
         style={{ width: PANEL_WIDTH }}
       >
         <ListContent
           availableHeight={containerHeight}
-          isLoaded={isLoaded}
           filteredSchools={displayedSchools}
           totalCount={dedupedSchools.length}
           t={t}
           onClose={handleClose}
         />
-      </div>
+      </aside>
 
       {/* Mobile: bottom drawer */}
-      <motion.div
+      <motion.aside
+        aria-label={t.title}
         initial={{ y: '100%' }}
         animate={{ y: 0 }}
         exit={{ y: '100%' }}
+        transition={{ type: 'spring', damping: 28, stiffness: 280 }}
         drag="y"
         dragConstraints={{ top: 0, bottom: 0 }}
         dragElastic={0.2}
@@ -234,21 +266,19 @@ export default function ListPanel() {
             handleClose();
           }
         }}
-        className="md:hidden fixed bottom-0 left-0 right-0 bg-surface-container rounded-t-2xl shadow-2xl flex flex-col border border-outline-variant border-b-0"
-        style={{ height: '60vh', zIndex: 45 }}
+        className="md:hidden fixed bottom-0 left-0 right-0 glass-panel rounded-t-2xl border-b-0 flex flex-col h-[62dvh] z-45 overflow-hidden"
       >
         <div className="flex justify-center py-2 flex-shrink-0">
-          <div className="w-10 h-1 bg-outline-variant rounded-full" />
+          <div className="w-10 h-1 bg-white/20 rounded-full" />
         </div>
         <ListContent
-          availableHeight={Math.floor(window.innerHeight * 0.6) - 32}
-          isLoaded={isLoaded}
+          availableHeight={Math.floor((typeof window !== 'undefined' ? window.innerHeight : 700) * 0.62) - 24}
           filteredSchools={displayedSchools}
           totalCount={dedupedSchools.length}
           t={t}
           onClose={handleClose}
         />
-      </motion.div>
+      </motion.aside>
     </>
   );
 }

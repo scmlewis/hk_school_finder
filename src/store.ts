@@ -208,7 +208,17 @@ export const useStore = create<AppState>()(persist((set) => ({
   }),
 }), {
   name: 'hk-school-finder-preferences',
-  storage: createJSONStorage(() => localStorage),
+  storage: createJSONStorage(() => {
+    if (typeof window !== 'undefined' && typeof window.localStorage?.getItem === 'function') {
+      return window.localStorage;
+    }
+    const memoryStorage = new Map<string, string>();
+    return {
+      getItem: (key: string) => memoryStorage.get(key) ?? null,
+      setItem: (key: string, value: string) => { memoryStorage.set(key, value); },
+      removeItem: (key: string) => { memoryStorage.delete(key); },
+    };
+  }),
   merge: (persistedState: any, currentState: AppState) => {
     // Migrate old null values to arrays for multi-select filters
     const merged = { ...currentState, ...persistedState };

@@ -8,6 +8,7 @@ import {
   getSchoolSecondaryNameByLanguage,
   getLevelBadgeColor,
   getSchoolLevelByLanguage,
+  getLocalizedDistrictLabel,
 } from '../utils';
 
 interface SchoolCardProps {
@@ -25,6 +26,7 @@ export default function SchoolCard({ school, isSelected, onClick, style }: Schoo
 
   const levelForBadge = getSchoolLevelByLanguage(school, 'en') || getSchoolLevelByLanguage(school, language);
   const levelBadge = getLevelBadgeColor(levelForBadge);
+  const districtLabel = getLocalizedDistrictLabel(school, language);
 
   const lat = parseFloat(school.Latitude || (school as any).latitude || '');
   const lng = parseFloat(school.Longitude || (school as any).longitude || '');
@@ -39,15 +41,23 @@ export default function SchoolCard({ school, isSelected, onClick, style }: Schoo
     <div
       style={style}
       onClick={onClick}
-      className={`p-3 rounded-xl border cursor-pointer transition-colors ${
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClick();
+        }
+      }}
+      className={`p-3 rounded-xl border cursor-pointer transition-all active:scale-[0.99] ${
         isSelected
-          ? 'border-primary bg-primary/10'
-          : 'border-outline/10 bg-surface-container hover:bg-surface-container-high'
+          ? 'border-primary/60 bg-primary/10'
+          : 'border-white/6 bg-surface-container-low/80 hover:bg-surface-container-high hover:border-white/12'
       }`}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-on-surface truncate">
+          <p className="text-sm font-medium text-on-surface truncate leading-snug">
             {getSchoolNameByLanguage(school, language)}
           </p>
           <p className="text-xs text-on-surface-variant truncate mt-0.5">
@@ -55,22 +65,28 @@ export default function SchoolCard({ school, isSelected, onClick, style }: Schoo
           </p>
         </div>
         <button
+          type="button"
           onClick={(e) => {
             e.stopPropagation();
             toggleFavorite(schoolId);
           }}
-          className="p-1 rounded-full hover:bg-surface-container-highest transition-colors flex-shrink-0"
-          aria-label={isFavorited ? 'Unfavorite' : 'Favorite'}
+          className="p-1.5 rounded-lg hover:bg-white/10 transition-colors flex-shrink-0 cursor-pointer"
+          aria-label={isFavorited ? 'Remove from saved' : 'Save school'}
         >
           <Star className={`w-4 h-4 ${isFavorited ? 'text-primary fill-primary' : 'text-on-surface-variant'}`} />
         </button>
       </div>
       <div className="flex items-center gap-2 mt-2">
-        <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${levelBadge.bg} ${levelBadge.text}`}>
+        <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md ${levelBadge.bg} ${levelBadge.text}`}>
           {levelBadge.label}
         </span>
+        {districtLabel && (
+          <span className="text-[11px] text-outline truncate">
+            {districtLabel}
+          </span>
+        )}
         {distanceText && (
-          <span className="text-[10px] text-on-surface-variant">
+          <span className="text-[11px] text-primary font-mono tabular-nums ml-auto">
             {distanceText}
           </span>
         )}

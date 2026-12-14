@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -10,6 +10,7 @@ import {
 } from 'recharts';
 import { useStore } from '../store';
 import {
+  cn,
   getSchoolDistrictByLanguage,
   getSchoolFinancingByLanguage,
   getSchoolGenderByLanguage,
@@ -20,16 +21,10 @@ import {
   localizeReligionValue,
   localizeDistrictValue,
 } from '../utils';
-import { SkeletonStats } from './Skeleton';
 
 type ChartDatum = {
   name: string;
   value: number;
-};
-
-type HistogramDatum = {
-  bucket: string;
-  count: number;
 };
 
 type TooltipProps = {
@@ -98,21 +93,30 @@ function buildReligionDistribution(values: string[], fallback: string, noneLabel
   return none ? [...regular, none] : regular;
 }
 
-const cardClass = 'rounded-2xl bg-surface-container';
+const cardClass = 'rounded-2xl bg-surface-container border border-white/8';
 
-function StatCard({ label, value }: { label: string; value: string | number }) {
+function StatCard({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
   return (
-    <div className={`${cardClass} p-4 sm:p-5`}>
-      <p className="text-[11px] sm:text-xs text-on-surface-variant font-medium">{label}</p>
-      <p className="text-2xl sm:text-3xl font-semibold text-on-surface mt-1">{value}</p>
+    <div className={`${cardClass} p-5`}>
+      <p className="text-xs text-on-surface-variant font-medium">{label}</p>
+      <p className="text-3xl font-semibold text-on-surface tracking-tight tabular-nums mt-1.5">{value}</p>
+      {sub && <p className="text-xs text-outline mt-1">{sub}</p>}
     </div>
   );
 }
 
-function ChartCard({ title, children }: { title: string; children: React.ReactNode }) {
+function ChartCard({
+  title,
+  className,
+  children,
+}: {
+  title: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
   return (
-    <section className={`${cardClass} p-4 sm:p-5`}>
-      <h3 className="text-sm sm:text-base font-semibold text-on-surface mb-3">{title}</h3>
+    <section className={cn(cardClass, 'p-5', className)}>
+      <h2 className="text-sm sm:text-base font-semibold text-on-surface tracking-tight mb-4">{title}</h2>
       {children}
     </section>
   );
@@ -122,10 +126,11 @@ function LocalizedTooltip({ active, payload, label, valueLabel }: TooltipProps) 
   if (!active || !payload || payload.length === 0) return null;
 
   return (
-    <div className="rounded-xl bg-surface-container-high px-4 py-3 shadow-xl">
-      <p className="text-on-surface font-medium text-base">{label}</p>
-      <p className="text-primary text-2xl mt-1">
-        {valueLabel} : <span className="font-medium">{Number(payload[0].value || 0).toLocaleString()}</span>
+    <div className="glass-panel rounded-xl px-3.5 py-2.5">
+      <p className="text-on-surface font-medium text-xs">{label}</p>
+      <p className="text-primary text-lg font-semibold tabular-nums mt-0.5">
+        {Number(payload[0].value || 0).toLocaleString()}{' '}
+        <span className="text-xs font-normal text-on-surface-variant">{valueLabel}</span>
       </p>
     </div>
   );
@@ -135,22 +140,29 @@ function DistributionChart({ data, color, valueLabel }: { data: ChartDatum[]; co
   return (
     <div className="h-72">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 4, right: 12, left: 0, bottom: 40 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="rgba(144,148,153,0.15)" />
+        <BarChart data={data} margin={{ top: 6, right: 12, left: -10, bottom: 42 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.12)" vertical={false} />
           <XAxis
             dataKey="name"
             angle={-25}
             textAnchor="end"
             interval={0}
-            height={54}
-            tick={{ fill: '#c0c3c8', fontSize: 11 }}
+            height={56}
+            axisLine={{ stroke: 'rgba(148,163,184,0.2)' }}
+            tickLine={false}
+            tick={{ fill: '#9aa5b4', fontSize: 11 }}
           />
-          <YAxis allowDecimals={false} tick={{ fill: '#c0c3c8', fontSize: 11 }} />
+          <YAxis
+            allowDecimals={false}
+            axisLine={false}
+            tickLine={false}
+            tick={{ fill: '#9aa5b4', fontSize: 11 }}
+          />
           <Tooltip
-            cursor={{ fill: 'rgba(50,53,58,0.4)' }}
+            cursor={{ fill: 'rgba(255,255,255,0.04)' }}
             content={<LocalizedTooltip valueLabel={valueLabel} />}
           />
-          <Bar dataKey="value" fill={color} radius={[8, 8, 0, 0]} />
+          <Bar dataKey="value" fill={color} radius={[6, 6, 0, 0]} maxBarSize={48} />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -158,20 +170,33 @@ function DistributionChart({ data, color, valueLabel }: { data: ChartDatum[]; co
 }
 
 function DistrictChart({ data, color, valueLabel }: { data: ChartDatum[]; color: string; valueLabel: string }) {
-  const chartHeight = Math.max(320, data.length * 34 + 24);
+  const chartHeight = Math.max(360, data.length * 32 + 24);
 
   return (
     <div style={{ height: chartHeight }} className="w-full overflow-x-hidden">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} layout="vertical" margin={{ top: 4, right: 12, left: 12, bottom: 4 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="rgba(144,148,153,0.15)" />
-          <XAxis type="number" allowDecimals={false} tick={{ fill: '#c0c3c8', fontSize: 11 }} />
-          <YAxis type="category" dataKey="name" width={110} tick={{ fill: '#c0c3c8', fontSize: 11 }} />
+        <BarChart data={data} layout="vertical" margin={{ top: 4, right: 20, left: 8, bottom: 4 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.12)" horizontal={false} />
+          <XAxis
+            type="number"
+            allowDecimals={false}
+            axisLine={{ stroke: 'rgba(148,163,184,0.2)' }}
+            tickLine={false}
+            tick={{ fill: '#9aa5b4', fontSize: 11 }}
+          />
+          <YAxis
+            type="category"
+            dataKey="name"
+            width={118}
+            axisLine={false}
+            tickLine={false}
+            tick={{ fill: '#eef2f6', fontSize: 11 }}
+          />
           <Tooltip
-            cursor={{ fill: 'rgba(50,53,58,0.4)' }}
+            cursor={{ fill: 'rgba(255,255,255,0.04)' }}
             content={<LocalizedTooltip valueLabel={valueLabel} />}
           />
-          <Bar dataKey="value" fill={color} radius={[0, 8, 8, 0]} />
+          <Bar dataKey="value" fill={color} radius={[0, 6, 6, 0]} barSize={18} />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -186,27 +211,19 @@ const StatsTab: React.FC = () => {
     'PRIMARY',
     'SECONDARY',
   ]);
-  const [isStatsLoaded, setIsStatsLoaded] = useState(false);
-
-  React.useEffect(() => {
-    setIsStatsLoaded(false);
-    const timer = setTimeout(() => setIsStatsLoaded(true), 200);
-    return () => clearTimeout(timer);
-  }, [filteredSchools]);
 
   const t = language === 'zh'
     ? {
         title: '學校統計總覽',
-        subtitle: '以下統計可切換使用全部學校或目前篩選結果。',
+        subtitle: '按級別、資助類別、性別、宗教及分區檢視香港學校分佈。',
         scopeAll: '全部學校',
         scopeFiltered: '目前篩選',
-        levelFilterLabel: '學校級別篩選',
-        levelFilterHint: '可多選',
+        levelFilterLabel: '學校級別',
         levelKindergarten: '幼稚園',
         levelPrimary: '小學',
         levelSecondary: '中學',
-        totalSchools: '學校總數',
-        districts: '涵蓋地區',
+        totalSchools: '涵蓋學校總數',
+        districts: '涵蓋行政區',
         unknown: '未提供',
         byLevel: '按學校級別分布',
         byFinancing: '按資助種類分布',
@@ -215,29 +232,28 @@ const StatsTab: React.FC = () => {
         byDistrict: '按地區分布（全部）',
         empty: '目前沒有可顯示的統計資料。',
         noReligion: '無宗教 / 不適用',
-        countLabel: '數量',
+        countLabel: '所',
       }
     : {
         title: 'School Statistics',
-        subtitle: 'Toggle between all schools or current filters.',
+        subtitle: 'Inspect Hong Kong school distribution by level, financing, gender, religion, and district.',
         scopeAll: 'All schools',
         scopeFiltered: 'Current filters',
-        levelFilterLabel: 'School Level Filter',
-        levelFilterHint: 'multi-select',
+        levelFilterLabel: 'School level',
         levelKindergarten: 'Kindergarten',
         levelPrimary: 'Primary',
         levelSecondary: 'Secondary',
-        totalSchools: 'Total Schools',
-        districts: 'Districts Covered',
+        totalSchools: 'Total schools',
+        districts: 'Districts covered',
         unknown: 'Unknown',
-        byLevel: 'Distribution by School Level',
-        byFinancing: 'Distribution by Financing Type',
-        byGender: 'Distribution by Student Gender',
-        byReligion: 'Distribution by Religion',
-        byDistrict: 'Distribution by District (All)',
+        byLevel: 'Distribution by school level',
+        byFinancing: 'Distribution by financing type',
+        byGender: 'Distribution by student gender',
+        byReligion: 'Distribution by religion',
+        byDistrict: 'Distribution by district',
         empty: 'No statistics available for the current filters.',
         noReligion: 'No religion / N.A.',
-        countLabel: 'count',
+        countLabel: 'schools',
       };
 
   const statsSchools = useFiltered ? filteredSchools : schools;
@@ -303,93 +319,99 @@ const StatsTab: React.FC = () => {
     );
   }, [filteredStatsSchools, language, t.unknown]);
 
-  const representedDistricts = useMemo(() => {
-    return districtDistribution.length;
-  }, [districtDistribution.length]);
+  return (
+    <div className="h-full pt-20 sm:pt-24 px-3 sm:px-6 pb-10 overflow-y-auto panel-scroll">
+      <div className="max-w-6xl mx-auto space-y-5">
+        {/* Header & Controls */}
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-4 border-b border-white/10">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-semibold text-on-surface tracking-tight">{t.title}</h1>
+            <p className="text-sm text-on-surface-variant mt-1 max-w-[65ch]">{t.subtitle}</p>
+          </div>
 
-  if (filteredStatsSchools.length === 0) {
-    return (
-      <div className="absolute inset-0 pt-40 sm:pt-44 md:pt-28 px-3 sm:px-4 md:px-6 pb-6 md:pb-8 overflow-y-auto overflow-x-hidden">
-        <div className="max-w-6xl mx-auto">
-          <div className={`${cardClass} p-8 text-center`}>
-            <p className="text-on-surface-variant font-medium">{t.empty}</p>
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Segmented Scope Switcher */}
+            <div className="inline-flex items-center bg-surface-container border border-white/8 rounded-xl p-1 gap-0.5">
+              <button
+                type="button"
+                onClick={() => setUseFiltered(false)}
+                className={cn(
+                  'px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer',
+                  !useFiltered
+                    ? 'bg-primary text-on-primary font-semibold'
+                    : 'text-on-surface-variant hover:text-on-surface'
+                )}
+              >
+                {t.scopeAll}
+              </button>
+              <button
+                type="button"
+                onClick={() => setUseFiltered(true)}
+                className={cn(
+                  'px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer',
+                  useFiltered
+                    ? 'bg-primary text-on-primary font-semibold'
+                    : 'text-on-surface-variant hover:text-on-surface'
+                )}
+              >
+                {t.scopeFiltered}
+              </button>
+            </div>
+
+            {/* Level Filter Chips */}
+            <div className="inline-flex items-center gap-1.5">
+              {levelOptions.map((option) => {
+                const active = selectedLevels.includes(option.key);
+                return (
+                  <button
+                    key={option.key}
+                    type="button"
+                    onClick={() => toggleLevel(option.key)}
+                    className={cn(
+                      'px-3 py-1.5 rounded-xl text-xs font-medium border transition-all cursor-pointer active:scale-[0.98]',
+                      active
+                        ? 'bg-primary/15 border-primary/40 text-primary font-semibold'
+                        : 'bg-surface-container border-white/8 text-on-surface-variant hover:text-on-surface'
+                    )}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
-      </div>
-    );
-  }
 
-  return (
-    <div className="absolute inset-0 pt-40 sm:pt-44 md:pt-28 px-3 sm:px-4 md:px-6 pb-6 md:pb-8 overflow-y-auto overflow-x-hidden">
-      <div className="max-w-6xl mx-auto space-y-4 sm:space-y-5">
-        {!isStatsLoaded ? (
-          <SkeletonStats />
+        {filteredStatsSchools.length === 0 ? (
+          <div className={`${cardClass} p-10 text-center`}>
+            <p className="text-sm text-on-surface-variant">{t.empty}</p>
+          </div>
         ) : (
           <>
-            <div className={`${cardClass} p-4 sm:p-5`}>
-              <h2 className="text-xl sm:text-2xl font-semibold text-on-surface">{t.title}</h2>
-              <p className="text-sm text-on-surface-variant mt-1">{t.subtitle}</p>
-              <div className="mt-3 flex items-center gap-2">
-                <span className="text-[11px] sm:text-xs text-on-surface-variant font-medium">
-                  {useFiltered ? t.scopeFiltered : t.scopeAll}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setUseFiltered((prev) => !prev)}
-                  className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
-                    useFiltered
-                      ? "bg-primary border-primary text-on-primary"
-                      : "bg-surface-container-high border-outline-variant text-on-surface-variant hover:text-on-surface"
-                  }`}
-                >
-                  {useFiltered ? t.scopeFiltered : t.scopeAll}
-                </button>
-              </div>
-              <div className="mt-4 flex flex-wrap items-center gap-2">
-                <span className="text-[11px] sm:text-xs text-on-surface-variant font-medium">
-                  {t.levelFilterLabel}
-                </span>
-                <span className="text-[10px] sm:text-xs text-outline">({t.levelFilterHint})</span>
-                {levelOptions.map((option) => {
-                  const active = selectedLevels.includes(option.key);
-                  return (
-                    <button
-                      key={option.key}
-                      type="button"
-                      onClick={() => toggleLevel(option.key)}
-                      className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${active ? 'bg-primary border-primary text-on-primary' : 'bg-surface-container-high border-outline-variant text-on-surface-variant hover:text-on-surface'}`}
-                    >
-                      {option.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <StatCard label={t.totalSchools} value={filteredStatsSchools.length.toLocaleString()} />
-              <StatCard label={t.districts} value={representedDistricts.toLocaleString()} />
+              <StatCard label={t.districts} value={districtDistribution.length.toLocaleString()} />
             </div>
 
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 sm:gap-4">
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
               <ChartCard title={t.byLevel}>
-                <DistributionChart data={levelDistribution} color="#80cbc4" valueLabel={t.countLabel} />
+                <DistributionChart data={levelDistribution} color="#4fd1c5" valueLabel={t.countLabel} />
               </ChartCard>
 
               <ChartCard title={t.byFinancing}>
-                <DistributionChart data={financingDistribution} color="#4db6ac" valueLabel={t.countLabel} />
+                <DistributionChart data={financingDistribution} color="#38bdf8" valueLabel={t.countLabel} />
               </ChartCard>
 
               <ChartCard title={t.byGender}>
-                <DistributionChart data={genderDistribution} color="#26a69a" valueLabel={t.countLabel} />
+                <DistributionChart data={genderDistribution} color="#2dd4bf" valueLabel={t.countLabel} />
               </ChartCard>
 
               <ChartCard title={t.byReligion}>
-                <DistributionChart data={religionDistribution} color="#009688" valueLabel={t.countLabel} />
+                <DistributionChart data={religionDistribution} color="#14b8a6" valueLabel={t.countLabel} />
               </ChartCard>
 
-              <ChartCard title={t.byDistrict}>
-                <DistrictChart data={districtDistribution} color="#00897b" valueLabel={t.countLabel} />
+              <ChartCard title={t.byDistrict} className="xl:col-span-2">
+                <DistrictChart data={districtDistribution} color="#4fd1c5" valueLabel={t.countLabel} />
               </ChartCard>
             </div>
           </>

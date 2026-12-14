@@ -71,16 +71,16 @@ describe('getLevelBadgeColor', () => {
     expect(badge.bg).toContain('pink');
   });
 
-  it('returns blue for Primary', () => {
+  it('returns sky for Primary', () => {
     const badge = getLevelBadgeColor('PRIMARY');
     expect(badge.label).toBe('P');
-    expect(badge.bg).toContain('blue');
+    expect(badge.bg).toContain('sky');
   });
 
   it('returns teal for Secondary', () => {
     const badge = getLevelBadgeColor('SECONDARY');
     expect(badge.label).toBe('S');
-    expect(badge.bg).toContain('emerald');
+    expect(badge.bg).toContain('teal');
   });
 
   it('returns default for unknown', () => {

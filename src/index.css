@@ -1,43 +1,111 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans TC", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-surface-dim: #0e1015;
-  --color-surface: #191c20;
-  --color-surface-container-low: #1d2024;
-  --color-surface-container: #272a2f;
-  --color-surface-container-high: #32353a;
-  --color-surface-container-highest: #3d4045;
+  /* Refined Dark Cartographic Slate Palette (cool-tinted unified neutral family) */
+  --color-surface-dim: #080a0e;
+  --color-surface: #0c0f14;
+  --color-surface-container-low: #12161d;
+  --color-surface-container: #171c25;
+  --color-surface-container-high: #1f2632;
+  --color-surface-container-highest: #293241;
 
-  --color-on-surface: #e2e3e5;
-  --color-on-surface-variant: #c0c3c8;
+  --color-on-surface: #eef2f6;
+  --color-on-surface-variant: #9aa5b4;
 
-  --color-primary: #80cbc4;
-  --color-on-primary: #003731;
-  --color-primary-container: #005048;
-  --color-on-primary-container: #9cf2eb;
+  /* Calibrated single primary accent (Jade Teal, <80% saturation) */
+  --color-primary: #4fd1c5;
+  --color-on-primary: #042422;
+  --color-primary-container: #113a38;
+  --color-on-primary-container: #99f6e4;
 
-  --color-outline: #909499;
-  --color-outline-variant: #4e5854;
+  /* Secondary / status container tokens (previously undefined in FilterBar) */
+  --color-secondary-container: #1a3338;
+  --color-on-secondary-container: #99e2e8;
 
-  --color-error: #ffb4ab;
-  --color-error-container: #93000a;
-  --color-on-error-container: #ffb4ab;
+  --color-outline: #64748b;
+  --color-outline-variant: #2a3441;
+
+  --color-error: #fca5a5;
+  --color-error-container: #45151a;
+  --color-on-error-container: #fecaca;
 }
 
-html, body, #root {
-  height: 100%;
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  background: var(--color-surface);
-  color: var(--color-on-surface);
+@layer base {
+  html, body, #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: var(--color-surface);
+    color: var(--color-on-surface);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
 }
 
-.maplibregl-ctrl-bottom-right, .maplibregl-ctrl-bottom-left {
+/* Frosted elevated surface for floating map panels */
+.glass-panel {
+  background: color-mix(in srgb, var(--color-surface-container) 88%, transparent);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    0 12px 32px -4px rgba(4, 8, 15, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass-panel {
+    background: var(--color-surface-container);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle custom scrollbars for panels */
+.panel-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-outline-variant) transparent;
+}
+.panel-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.panel-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.panel-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--color-outline-variant);
+  border-radius: 999px;
+}
+
+.scrollbar-none {
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+/* MapLibre Overrides */
+.maplibregl-ctrl-bottom-right,
+.maplibregl-ctrl-bottom-left {
   display: none;
 }
 
@@ -46,11 +114,15 @@ html, body, #root {
 }
 
 .school-popup .maplibregl-popup-content {
-  background: var(--color-surface-container) !important;
-  border-radius: 12px;
-  border: 1px solid var(--color-outline-variant) !important;
+  background: color-mix(in srgb, var(--color-surface-container) 94%, transparent) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
   padding: 0 !important;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  box-shadow:
+    0 12px 28px rgba(4, 8, 15, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .school-popup .maplibregl-popup-close-button {
@@ -61,13 +133,7 @@ html, body, #root {
   border-top-color: var(--color-surface-container);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .animate-spin,
-  .animate-pulse {
-    animation: none;
-  }
-}
-
+/* Skeleton Shimmer */
 @keyframes shimmer {
   0% { background-position: -200% 0; }
   100% { background-position: 200% 0; }
@@ -85,30 +151,29 @@ html, body, #root {
   border-radius: 8px;
 }
 
+@keyframes marker-pulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+
+.marker-selected {
+  animation: marker-pulse 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .animate-spin,
+  .animate-pulse,
+  .marker-selected {
+    animation: none;
+  }
   .skeleton-shimmer {
     animation: none;
     background: var(--color-surface-container-high);
   }
 }
 
-@keyframes marker-pulse {
-  0% { transform: scale(1); }
-  50% { transform: scale(1.3); }
-  100% { transform: scale(1); }
-}
-
-.marker-selected {
-  animation: marker-pulse 0.3s ease-in-out;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .marker-selected {
-    animation: none;
-  }
-}
-
+/* Disciplined z-index utility */
 .z-45 {
   z-index: 45;
 }
-

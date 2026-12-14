@@ -1,5 +1,5 @@
 import React from 'react';
-import { Star, MapPin, Globe, Phone } from 'lucide-react';
+import { Star, MapPin, Globe, Phone, ArrowLeft, Navigation } from 'lucide-react';
 import { useStore } from '../store';
 import {
   getSchoolNameByLanguage,
@@ -9,6 +9,7 @@ import {
   getLocalizedFinancingLabel,
   getLocalizedDistrictLabel,
   getSchoolLevelByLanguage,
+  safeHref,
 } from '../utils';
 
 interface FavoritesViewProps {
@@ -20,34 +21,50 @@ const FavoritesView: React.FC<FavoritesViewProps> = ({ onBack }) => {
 
   const t = language === 'zh'
     ? {
-        title: '收藏的學校',
+        title: '已收藏學校',
         empty: '尚未收藏任何學校',
-        hint: '在學校詳情頁點擊 ☆ 即可收藏',
+        hint: '在地圖上點擊學校並按下「收藏」，即可將心儀學校儲存在這裡方便比較。',
         backToMap: '返回地圖',
-        remove: '移除',
+        remove: '移除收藏',
+        viewOnMap: '在地圖查看',
+        directions: '導航',
+        website: '網站',
+        call: '致電',
+        schoolsUnit: '所學校',
       }
     : {
-        title: 'Favorite Schools',
-        empty: 'No favorites yet',
-        hint: 'Tap ☆ on any school detail to save it here',
+        title: 'Saved Schools',
+        empty: 'No saved schools yet',
+        hint: 'Select any school on the map and tap Save to build your shortlist here.',
         backToMap: 'Back to Map',
-        remove: 'Remove',
+        remove: 'Remove from saved',
+        viewOnMap: 'Show on Map',
+        directions: 'Directions',
+        website: 'Website',
+        call: 'Call',
+        schoolsUnit: 'schools',
       };
 
   const favoriteSchools = schools.filter((s) => favorites.includes(s['School No.']));
 
   if (favoriteSchools.length === 0) {
     return (
-      <div className="absolute inset-0 pt-40 sm:pt-44 md:pt-28 px-3 sm:px-4 md:px-6 pb-6 md:pb-8 overflow-y-auto overflow-x-hidden">
-        <div className="max-w-6xl mx-auto">
-          <div className="rounded-2xl bg-surface-container p-8 text-center">
-            <Star className="w-12 h-12 text-on-surface-variant mx-auto mb-3" />
-            <p className="text-on-surface-variant font-medium">{t.empty}</p>
-            <p className="text-outline text-sm mt-1">{t.hint}</p>
+      <div className="h-full pt-20 sm:pt-24 px-3 sm:px-6 pb-8 overflow-y-auto panel-scroll">
+        <div className="max-w-lg mx-auto mt-12">
+          <div className="glass-panel rounded-2xl p-8 sm:p-10 text-center">
+            <div className="w-12 h-12 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center mx-auto mb-4">
+              <Star className="w-6 h-6 text-primary" />
+            </div>
+            <h1 className="text-lg font-semibold text-on-surface tracking-tight">{t.empty}</h1>
+            <p className="text-sm text-on-surface-variant leading-relaxed mt-2 max-w-sm mx-auto">
+              {t.hint}
+            </p>
             <button
+              type="button"
               onClick={onBack}
-              className="mt-4 px-4 py-2 bg-primary text-on-primary rounded-full font-medium text-sm"
+              className="mt-6 px-5 py-2.5 bg-primary text-on-primary rounded-xl font-semibold text-sm inline-flex items-center gap-2 transition-all hover:brightness-110 active:scale-[0.98] cursor-pointer"
             >
+              <ArrowLeft className="w-4 h-4" />
               {t.backToMap}
             </button>
           </div>
@@ -57,107 +74,126 @@ const FavoritesView: React.FC<FavoritesViewProps> = ({ onBack }) => {
   }
 
   return (
-    <div className="absolute inset-0 pt-40 sm:pt-44 md:pt-28 px-3 sm:px-4 md:px-6 pb-6 md:pb-8 overflow-y-auto overflow-x-hidden">
-      <div className="max-w-6xl mx-auto space-y-3 sm:space-y-4">
-        <div className="rounded-2xl bg-surface-container p-4 sm:p-5">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-xl sm:text-2xl font-semibold text-on-surface">{t.title}</h2>
-              <p className="text-sm text-on-surface-variant mt-1">{favoriteSchools.length} {language === 'zh' ? '所學校' : 'schools'}</p>
-            </div>
-            <button
-              onClick={onBack}
-              className="px-3 py-1.5 bg-surface-container-high border border-outline-variant text-on-surface-variant rounded-full text-xs font-medium"
-            >
-              {t.backToMap}
-            </button>
+    <div className="h-full pt-20 sm:pt-24 px-3 sm:px-6 pb-10 overflow-y-auto panel-scroll">
+      <div className="max-w-5xl mx-auto space-y-5">
+        <div className="flex items-end justify-between gap-4 pb-2 border-b border-white/10">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-semibold text-on-surface tracking-tight">{t.title}</h1>
+            <p className="text-sm text-on-surface-variant mt-1 tabular-nums">
+              {favoriteSchools.length} {t.schoolsUnit}
+            </p>
           </div>
+          <button
+            type="button"
+            onClick={onBack}
+            className="px-3.5 py-2 bg-surface-container hover:bg-surface-container-high border border-white/10 text-on-surface rounded-xl text-xs font-medium inline-flex items-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            {t.backToMap}
+          </button>
         </div>
 
-        {favoriteSchools.map((school) => {
-          const level = getSchoolLevelByLanguage(school, language);
-          const levelBadge = getLevelBadgeColor(level);
-          return (
-            <div
-              key={school['School No.']}
-              className="rounded-2xl bg-surface-container p-4 sm:p-5"
-            >
-              <div className="flex items-start justify-between mb-3">
-                <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                  <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center flex-shrink-0 font-medium text-xs ${levelBadge.bg} ${levelBadge.text}`}>
-                    {levelBadge.label}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {favoriteSchools.map((school) => {
+            const levelForBadge = getSchoolLevelByLanguage(school, 'en') || getSchoolLevelByLanguage(school, language);
+            const levelBadge = getLevelBadgeColor(levelForBadge);
+            const websiteHref = safeHref(school.Website);
+
+            return (
+              <article
+                key={school['School No.']}
+                className="rounded-2xl bg-surface-container border border-white/8 p-4 sm:p-5 flex flex-col justify-between gap-4 hover:border-white/15 transition-colors"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-3 mb-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedSchool(school);
+                        onBack();
+                      }}
+                      className="flex items-start gap-3 min-w-0 text-left group cursor-pointer"
+                    >
+                      <div
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 font-semibold text-xs mt-0.5 ${levelBadge.bg} ${levelBadge.text}`}
+                      >
+                        {levelBadge.label}
+                      </div>
+                      <div className="min-w-0">
+                        <h2 className="text-sm sm:text-base font-semibold text-on-surface group-hover:text-primary transition-colors line-clamp-2 leading-snug">
+                          {getSchoolNameByLanguage(school, language)}
+                        </h2>
+                        <p className="text-xs text-on-surface-variant truncate mt-0.5">
+                          {getSchoolSecondaryNameByLanguage(school, language)}
+                        </p>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleFavorite(school['School No.'])}
+                      className="p-1.5 rounded-lg text-primary hover:bg-primary/10 transition-colors cursor-pointer flex-shrink-0"
+                      title={t.remove}
+                      aria-label={t.remove}
+                    >
+                      <Star className="w-5 h-5 fill-current" />
+                    </button>
                   </div>
-                  <div className="min-w-0">
-                    <h3 className="text-sm sm:text-base font-semibold text-on-surface truncate">
-                      {getSchoolNameByLanguage(school, language)}
-                    </h3>
-                    <p className="text-[11px] sm:text-xs text-on-surface-variant truncate">
-                      {getSchoolSecondaryNameByLanguage(school, language)}
-                    </p>
+
+                  <div className="flex flex-wrap gap-1.5 mb-3">
+                    <span className="text-xs px-2.5 py-0.5 rounded-lg bg-surface-container-low border border-white/5 text-on-surface-variant">
+                      {getLocalizedDistrictLabel(school, language) || '—'}
+                    </span>
+                    <span className="text-xs px-2.5 py-0.5 rounded-lg bg-surface-container-low border border-white/5 text-on-surface-variant">
+                      {getLocalizedFinancingLabel(school, language)}
+                    </span>
+                  </div>
+
+                  <div className="flex items-start gap-2 text-xs text-on-surface-variant">
+                    <MapPin className="w-3.5 h-3.5 flex-shrink-0 mt-0.5 text-outline" />
+                    <span className="leading-relaxed">{getSchoolAddressByLanguage(school, language)}</span>
                   </div>
                 </div>
-                <button
-                  onClick={() => toggleFavorite(school['School No.'])}
-                  className="p-1.5 text-primary transition-colors cursor-pointer flex-shrink-0"
-                  title={t.remove}
-                >
-                  <Star className="w-5 h-5 fill-current" />
-                </button>
-              </div>
 
-              <div className="flex flex-wrap gap-2 mb-3">
-                <span className="text-[10px] sm:text-xs px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant">
-                  {getLocalizedDistrictLabel(school, language) || '-'}
-                </span>
-                <span className="text-[10px] sm:text-xs px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant">
-                  {getLocalizedFinancingLabel(school, language)}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2 text-[10px] sm:text-xs text-on-surface-variant mb-3">
-                <MapPin className="w-3 h-3 flex-shrink-0" />
-                <span className="truncate">{getSchoolAddressByLanguage(school, language)}</span>
-              </div>
-
-              <div className="flex gap-2">
-                {school.Longitude && school.Latitude && (
-                  <a
-                    href={homeAddress
-                      ? `https://www.google.com/maps/dir/?api=1&origin=${homeAddress.lat},${homeAddress.lng}&destination=${school.Latitude},${school.Longitude}`
-                      : `https://www.google.com/maps/dir/?api=1&destination=${school.Latitude},${school.Longitude}`
-                    }
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex-1 flex items-center justify-center gap-1.5 bg-primary text-on-primary py-2 rounded-full font-medium text-[10px] sm:text-xs"
-                  >
-                    <MapPin className="w-3 h-3" />
-                    {language === 'zh' ? '導航' : 'Directions'}
-                  </a>
-                )}
-                {school.Website && (
-                  <a
-                    href={school.Website.startsWith('http') ? school.Website : `https://${school.Website}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex-1 flex items-center justify-center gap-1.5 bg-surface-container-high text-on-surface py-2 rounded-full font-medium text-[10px] sm:text-xs"
-                  >
-                    <Globe className="w-3 h-3" />
-                    {language === 'zh' ? '網站' : 'Website'}
-                  </a>
-                )}
-                {school.Telephone && (
-                  <a
-                    href={`tel:${school.Telephone}`}
-                    className="flex-1 flex items-center justify-center gap-1.5 bg-surface-container-high text-on-surface py-2 rounded-full font-medium text-[10px] sm:text-xs"
-                  >
-                    <Phone className="w-3 h-3" />
-                    {language === 'zh' ? '致電' : 'Call'}
-                  </a>
-                )}
-              </div>
-            </div>
-          );
-        })}
+                <div className="flex items-center gap-2 pt-3 border-t border-white/5">
+                  {school.Longitude && school.Latitude && (
+                    <a
+                      href={homeAddress
+                        ? `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(`${homeAddress.lat},${homeAddress.lng}`)}&destination=${encodeURIComponent(`${school.Latitude},${school.Longitude}`)}`
+                        : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${school.Latitude},${school.Longitude}`)}`
+                      }
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 flex items-center justify-center gap-1.5 bg-primary text-on-primary py-2 rounded-xl font-semibold text-xs transition-all hover:brightness-110 active:scale-[0.98]"
+                    >
+                      <Navigation className="w-3.5 h-3.5" />
+                      {t.directions}
+                    </a>
+                  )}
+                  {websiteHref && (
+                    <a
+                      href={websiteHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 flex items-center justify-center gap-1.5 bg-surface-container-high hover:bg-surface-container-highest border border-white/5 text-on-surface py-2 rounded-xl font-medium text-xs transition-all active:scale-[0.98]"
+                    >
+                      <Globe className="w-3.5 h-3.5 text-on-surface-variant" />
+                      {t.website}
+                    </a>
+                  )}
+                  {school.Telephone && (
+                    <a
+                      href={`tel:${school.Telephone.replace(/[^+\d]/g, '')}`}
+                      className="flex-1 flex items-center justify-center gap-1.5 bg-surface-container-high hover:bg-surface-container-highest border border-white/5 text-on-surface py-2 rounded-xl font-medium text-xs transition-all active:scale-[0.98]"
+                    >
+                      <Phone className="w-3.5 h-3.5 text-on-surface-variant" />
+                      {t.call}
+                    </a>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

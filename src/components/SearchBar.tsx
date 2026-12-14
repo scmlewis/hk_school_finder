@@ -1,19 +1,36 @@
 import React, { useState, useMemo } from 'react';
-import { Search, X, SlidersHorizontal } from 'lucide-react';
+import { Search, X, SlidersHorizontal, Check } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useStore } from '../store';
-import { cn, getLevelBadgeColor, getSchoolDistrictByLanguage, getSchoolFinancingByLanguage, getSchoolNameByLanguage, getSchoolSecondaryNameByLanguage, getSchoolLevelByLanguage, localizeDistrictValue, localizeFinancingValue } from '../utils';
+import {
+  cn,
+  getLevelBadgeColor,
+  getSchoolDistrictByLanguage,
+  getSchoolFinancingByLanguage,
+  getSchoolNameByLanguage,
+  getSchoolSecondaryNameByLanguage,
+  getSchoolLevelByLanguage,
+  localizeDistrictValue,
+  localizeFinancingValue,
+} from '../utils';
 
 const SearchBar: React.FC = () => {
-  const { 
+  const {
     schools,
-    searchQuery, 
-    setSearchQuery, 
+    searchQuery,
+    setSearchQuery,
     setSelectedSchool,
     selectedSchool,
     language,
     filterBarOpen,
     setFilterBarOpen,
+    levelFilter,
+    genderFilter,
+    financingTypeFilter,
+    religionFilter,
+    districtFilter,
+    distanceFilter,
+    activeSchoolNet,
   } = useStore();
 
   const [localQuery, setLocalQuery] = useState(searchQuery);
@@ -22,12 +39,26 @@ const SearchBar: React.FC = () => {
   const inputRef = React.useRef<HTMLInputElement>(null);
   const dropdownRef = React.useRef<HTMLDivElement>(null);
 
+  const activeFilterCount = useMemo(() => {
+    let count = 0;
+    const defaultLevels = ['KINDERGARTEN', 'PRIMARY', 'SECONDARY'];
+    const isNonDefaultLevels = !(levelFilter.length === 3 && defaultLevels.every((l) => levelFilter.includes(l)));
+    if (isNonDefaultLevels) count += 1;
+    if (genderFilter.length > 0) count += genderFilter.length;
+    if (financingTypeFilter.length > 0) count += financingTypeFilter.length;
+    if (religionFilter.length > 0) count += religionFilter.length;
+    if (districtFilter) count += 1;
+    if (distanceFilter) count += 1;
+    if (activeSchoolNet) count += 1;
+    return count;
+  }, [levelFilter, genderFilter, financingTypeFilter, religionFilter, districtFilter, distanceFilter, activeSchoolNet]);
+
   // Debounce search
   React.useEffect(() => {
     const timer = setTimeout(() => {
       setSearchQuery(localQuery);
-      setShowDropdown(localQuery.length > 0); // Show dropdown when typing
-    }, 200);
+      setShowDropdown(localQuery.length > 0);
+    }, 180);
     return () => clearTimeout(timer);
   }, [localQuery, setSearchQuery]);
 
@@ -38,8 +69,8 @@ const SearchBar: React.FC = () => {
     const query = localQuery.toLowerCase();
     const scored = schools
       .map((school) => {
-        const name = `${school["School Name"] || ""} ${school["中文名稱"] || ""}`.toLowerCase();
-        const englishName = `${school["English Name"] || ""} ${school["ENGLISH NAME"] || ""}`.toLowerCase();
+        const name = `${school['School Name'] || ''} ${school['中文名稱'] || ''}`.toLowerCase();
+        const englishName = `${school['English Name'] || ''} ${school['ENGLISH NAME'] || ''}`.toLowerCase();
         const score = scoreMatch(query, name, englishName);
         return { school, score };
       })
@@ -57,7 +88,7 @@ const SearchBar: React.FC = () => {
     return 0;
   }
 
-  const handleSelectSchool = (school: typeof schools[0]) => {
+  const handleSelectSchool = (school: (typeof schools)[0]) => {
     setSelectedSchool(school);
     setLocalQuery('');
     setShowDropdown(false);
@@ -71,14 +102,12 @@ const SearchBar: React.FC = () => {
     inputRef.current?.focus();
   };
 
-  // Reset selectedIndex when dropdown is hidden
   React.useEffect(() => {
     if (!showDropdown) {
       setSelectedIndex(-1);
     }
   }, [showDropdown]);
 
-  // Handle keyboard navigation
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (!showDropdown || matchingSchools.length === 0) {
       if (e.key === 'Escape') {
@@ -90,11 +119,11 @@ const SearchBar: React.FC = () => {
     switch (e.key) {
       case 'ArrowDown':
         e.preventDefault();
-        setSelectedIndex(prev => (prev + 1) % matchingSchools.length);
+        setSelectedIndex((prev) => (prev + 1) % matchingSchools.length);
         break;
       case 'ArrowUp':
         e.preventDefault();
-        setSelectedIndex(prev => (prev - 1 + matchingSchools.length) % matchingSchools.length);
+        setSelectedIndex((prev) => (prev - 1 + matchingSchools.length) % matchingSchools.length);
         break;
       case 'Enter':
         e.preventDefault();
@@ -113,14 +142,14 @@ const SearchBar: React.FC = () => {
   };
 
   return (
-    <div className="absolute top-16 sm:top-20 left-1/2 -translate-x-1/2 z-40 flex flex-col gap-1.5 sm:gap-2 max-w-md w-full">
-      <div className="rounded-2xl flex items-center px-2 sm:px-3 py-1.5 sm:py-2 bg-surface-container-high shadow-lg border border-outline/10">
-        <Search className="text-on-surface-variant w-4 sm:w-5 h-4 sm:h-5 mr-2 flex-shrink-0" />
+    <div className="absolute top-[64px] sm:top-[76px] left-2.5 sm:left-3 right-2.5 sm:right-auto sm:w-[360px] z-40 flex flex-col gap-2">
+      <div className="glass-panel rounded-2xl flex items-center px-3 py-1.5 sm:py-2 transition-colors focus-within:border-primary/40">
+        <Search className="text-on-surface-variant w-4 h-4 mr-2.5 flex-shrink-0" />
         <input
           ref={inputRef}
           type="text"
-          placeholder={language === 'zh' ? '搜尋學校...' : 'Search school...'}
-          className="bg-transparent border-none outline-none flex-1 text-on-surface placeholder:text-on-surface-variant font-medium py-1 text-sm sm:text-base"
+          placeholder={language === 'zh' ? '搜尋學校名稱...' : 'Search schools...'}
+          className="bg-transparent border-none outline-none focus-visible:outline-none flex-1 text-on-surface placeholder:text-outline font-medium py-1 text-sm min-w-0"
           value={localQuery}
           onChange={(e) => setLocalQuery(e.target.value)}
           onFocus={() => localQuery.length > 0 && setShowDropdown(true)}
@@ -134,31 +163,45 @@ const SearchBar: React.FC = () => {
         />
         {localQuery && (
           <button
+            type="button"
             onClick={handleClearSearch}
-            className="p-1.5 hover:bg-surface-container-highest rounded-full transition-colors text-on-surface-variant flex-shrink-0"
+            className="p-1.5 hover:bg-white/10 rounded-lg transition-colors text-on-surface-variant hover:text-on-surface flex-shrink-0 cursor-pointer"
             title={language === 'zh' ? '清除' : 'Clear'}
             aria-label={language === 'zh' ? '清除搜尋' : 'Clear search'}
           >
-            <X className="w-4 h-4" />
+            <X className="w-3.5 h-3.5" />
           </button>
         )}
-        <div className="w-px h-5 bg-outline/20 mx-1 flex-shrink-0" />
+        <div className="w-px h-5 bg-white/10 mx-1.5 flex-shrink-0" />
         <button
+          type="button"
           onClick={() => {
             setShowDropdown(false);
             setFilterBarOpen(!filterBarOpen);
           }}
           className={cn(
-            "p-1.5 rounded-full transition-colors flex-shrink-0",
+            'relative px-2 py-1.5 rounded-xl transition-all flex items-center gap-1.5 flex-shrink-0 cursor-pointer active:scale-[0.97]',
             filterBarOpen
-              ? "bg-primary text-on-primary"
-              : "hover:bg-surface-container-highest text-on-surface-variant"
+              ? 'bg-primary text-on-primary font-semibold'
+              : 'hover:bg-white/10 text-on-surface-variant hover:text-on-surface'
           )}
           title={language === 'zh' ? '篩選' : 'Filters'}
           aria-label={language === 'zh' ? '篩選學校' : 'Filter schools'}
           aria-expanded={filterBarOpen}
         >
           <SlidersHorizontal className="w-4 h-4" />
+          {activeFilterCount > 0 && (
+            <span
+              className={cn(
+                'tabular-nums text-[10px] font-semibold px-1.5 py-0.2 rounded-full leading-4',
+                filterBarOpen
+                  ? 'bg-on-primary/15 text-on-primary'
+                  : 'bg-primary text-on-primary'
+              )}
+            >
+              {activeFilterCount}
+            </span>
+          )}
         </button>
       </div>
 
@@ -166,65 +209,71 @@ const SearchBar: React.FC = () => {
         {showDropdown && !filterBarOpen && matchingSchools.length > 0 && (
           <motion.div
             ref={dropdownRef}
-            initial={{ opacity: 0, y: -10 }}
+            initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.15 }}
-            className="rounded-2xl overflow-hidden border border-outline-variant bg-surface-container max-h-48 sm:max-h-72 overflow-y-auto"
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
+            className="glass-panel rounded-2xl overflow-hidden max-h-64 sm:max-h-80 overflow-y-auto panel-scroll"
             id="school-listbox"
             role="listbox"
             aria-label={language === 'zh' ? '學校列表' : 'Schools list'}
           >
             {matchingSchools.map((school, index) => {
-              const level = getSchoolLevelByLanguage(school, language);
-              const levelBadge = getLevelBadgeColor(level);
-              const isSelected = selectedSchool?.["School No."] === school["School No."];
+              const levelForBadge = getSchoolLevelByLanguage(school, 'en') || getSchoolLevelByLanguage(school, language);
+              const levelBadge = getLevelBadgeColor(levelForBadge);
+              const isSelected = selectedSchool?.['School No.'] === school['School No.'];
               const isHighlighted = index === selectedIndex;
 
               return (
-                <motion.button
-                  key={school["School No."] || index}
+                <button
+                  type="button"
+                  key={school['School No.'] || index}
                   id={`school-option-${index}`}
                   role="option"
                   aria-selected={isHighlighted || isSelected}
                   onClick={() => handleSelectSchool(school)}
                   onMouseEnter={() => setSelectedIndex(index)}
                   className={cn(
-                    "w-full px-2.5 sm:px-4 py-2 sm:py-3 border-b border-outline-variant/50 text-left transition-colors flex items-start gap-2 sm:gap-3 cursor-pointer group",
-                    isHighlighted && "bg-surface-container-high",
-                    isSelected && "bg-primary/10"
+                    'w-full px-3.5 py-2.5 border-b border-white/5 last:border-b-0 text-left transition-colors flex items-start gap-3 cursor-pointer group',
+                    isHighlighted && 'bg-white/6',
+                    isSelected && 'bg-primary/10'
                   )}
                 >
-                  <div className={cn('w-7 sm:w-8 h-7 sm:h-8 rounded-lg flex items-center justify-center flex-shrink-0 font-semibold text-[10px] sm:text-xs', levelBadge.bg, levelBadge.text)}>
+                  <div
+                    className={cn(
+                      'w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 font-semibold text-xs mt-0.5',
+                      levelBadge.bg,
+                      levelBadge.text
+                    )}
+                  >
                     {levelBadge.label}
                   </div>
 
                   <div className="flex-1 min-w-0">
-                    <p className="font-medium text-on-surface text-xs sm:text-sm truncate group-hover:text-primary transition-colors">
+                    <p className="font-medium text-on-surface text-sm truncate group-hover:text-primary transition-colors">
                       {getSchoolNameByLanguage(school, language)}
                     </p>
-                    <p className="text-[11px] sm:text-xs text-on-surface-variant truncate">
+                    <p className="text-xs text-on-surface-variant truncate mt-0.5">
                       {getSchoolSecondaryNameByLanguage(school, language)}
                     </p>
-                    <p className="text-[9px] sm:text-[11px] text-outline mt-0.5">
-                      {localizeDistrictValue(getSchoolDistrictByLanguage(school, 'en'), language)} · {localizeFinancingValue(getSchoolFinancingByLanguage(school, 'en'), language)}
+                    <p className="text-[11px] text-outline mt-1">
+                      {localizeDistrictValue(getSchoolDistrictByLanguage(school, 'en'), language)} ·{' '}
+                      {localizeFinancingValue(getSchoolFinancingByLanguage(school, 'en'), language)}
                     </p>
                   </div>
 
                   {isSelected && (
-                    <div className="text-primary flex-shrink-0 font-semibold text-lg sm:text-base">✓</div>
+                    <Check className="w-4 h-4 text-primary flex-shrink-0 mt-1" />
                   )}
-                </motion.button>
+                </button>
               );
             })}
 
-            {matchingSchools.length > 0 && (
-              <div className="px-2.5 sm:px-4 py-1.5 sm:py-2 bg-surface-container-high text-[10px] sm:text-[11px] text-on-surface-variant text-center border-t border-outline-variant/50">
-                {language === 'zh'
-                  ? `顯示 ${matchingSchools.length} 個結果`
-                  : `Showing ${matchingSchools.length} result${matchingSchools.length !== 1 ? 's' : ''}`}
-              </div>
-            )}
+            <div className="px-3.5 py-2 bg-surface-container-low/90 text-[11px] text-on-surface-variant text-center border-t border-white/5 tabular-nums">
+              {language === 'zh'
+                ? `顯示 ${matchingSchools.length} 個最相關結果`
+                : `Showing top ${matchingSchools.length} match${matchingSchools.length !== 1 ? 'es' : ''}`}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

@@ -551,9 +551,9 @@ const Map: React.FC = () => {
 function getMarkerColor(schoolLevel: string): string {
   const level = (schoolLevel || '').toUpperCase();
   if (level.includes('KINDERGARTEN')) return '#f48fb1';
-  if (level.includes('PRIMARY')) return '#90caf9';
-  if (level.includes('SECONDARY')) return '#80cbc4';
-  return '#909499';
+  if (level.includes('PRIMARY')) return '#7dd3fc';
+  if (level.includes('SECONDARY')) return '#4fd1c5';
+  return '#64748b';
 }
 
 function getSchoolId(school: School): string {
@@ -573,28 +573,29 @@ function getSchoolId(school: School): string {
 
 function createPopupContent(school: School, lang: 'en' | 'zh'): HTMLDivElement {
   const container = document.createElement('div');
-  container.style.padding = '10px';
-  container.style.maxWidth = '240px';
-  container.style.fontFamily = 'Inter, system-ui, sans-serif';
-  container.style.color = '#e2e3e5';
+  container.style.padding = '12px 14px';
+  container.style.maxWidth = '260px';
+  container.style.fontFamily = '"Plus Jakarta Sans", "Noto Sans TC", ui-sans-serif, system-ui, sans-serif';
+  container.style.color = '#eef2f6';
 
   const nameEl = document.createElement('p');
   nameEl.style.fontWeight = '600';
   nameEl.style.margin = '0 0 2px 0';
   nameEl.style.fontSize = '13px';
+  nameEl.style.lineHeight = '1.35';
   nameEl.textContent = getSchoolNameByLanguage(school, lang);
   container.appendChild(nameEl);
 
   const secondaryEl = document.createElement('p');
   secondaryEl.style.fontSize = '11px';
-  secondaryEl.style.color = '#c0c3c8';
+  secondaryEl.style.color = '#9aa5b4';
   secondaryEl.style.margin = '0';
   secondaryEl.textContent = getSchoolSecondaryNameByLanguage(school, lang);
   container.appendChild(secondaryEl);
 
   const infoEl = document.createElement('p');
   infoEl.style.fontSize = '11px';
-  infoEl.style.color = '#909499';
+  infoEl.style.color = '#64748b';
   infoEl.style.margin = '6px 0 0 0';
   infoEl.textContent = `${localizeDistrictValue(getSchoolDistrictByLanguage(school, 'en'), lang)} · ${localizeFinancingValue(getSchoolFinancingByLanguage(school, 'en'), lang)}`;
   container.appendChild(infoEl);

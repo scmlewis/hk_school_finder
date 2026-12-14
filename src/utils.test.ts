@@ -179,22 +179,24 @@ describe('getLevelBadgeColor', () => {
     expect(badge.text).toContain('pink');
   });
 
-  it('returns indigo for Primary', () => {
+  it('returns sky for Primary', () => {
     const badge = getLevelBadgeColor('PRIMARY');
     expect(badge.label).toBe('P');
-    expect(badge.bg).toContain('indigo');
+    expect(badge.bg).toContain('sky');
+    expect(badge.text).toContain('sky');
   });
 
-  it('returns purple for Secondary', () => {
+  it('returns teal for Secondary', () => {
     const badge = getLevelBadgeColor('SECONDARY');
     expect(badge.label).toBe('S');
-    expect(badge.bg).toContain('purple');
+    expect(badge.bg).toContain('teal');
+    expect(badge.text).toContain('teal');
   });
 
-  it('returns slate for unknown level', () => {
+  it('returns neutral surface for unknown level', () => {
     const badge = getLevelBadgeColor('UNKNOWN');
     expect(badge.label).toBe('O');
-    expect(badge.bg).toContain('slate');
+    expect(badge.bg).toContain('surface-container-high');
   });
 
   it('handles case-insensitive input', () => {

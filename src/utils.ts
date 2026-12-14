@@ -101,14 +101,14 @@ export function getSchoolLevelByLanguage(school: School, language: AppLanguage):
 
 export function getLevelBadgeColor(level: string): { bg: string; text: string; label: string } {
   const upper = level.toUpperCase();
-  if (upper.includes('KINDERGARTEN')) {
-    return { bg: 'bg-pink-900/40', text: 'text-pink-300', label: 'K' };
-  } else if (upper.includes('PRIMARY')) {
-    return { bg: 'bg-blue-900/40', text: 'text-blue-300', label: 'P' };
-  } else if (upper.includes('SECONDARY')) {
-    return { bg: 'bg-emerald-900/40', text: 'text-emerald-300', label: 'S' };
+  if (upper.includes('KINDERGARTEN') || upper.includes('幼稚')) {
+    return { bg: 'bg-pink-500/15 ring-1 ring-inset ring-pink-400/25', text: 'text-pink-300', label: 'K' };
+  } else if (upper.includes('PRIMARY') || upper.includes('小學')) {
+    return { bg: 'bg-sky-500/15 ring-1 ring-inset ring-sky-400/25', text: 'text-sky-300', label: 'P' };
+  } else if (upper.includes('SECONDARY') || upper.includes('中學')) {
+    return { bg: 'bg-teal-500/15 ring-1 ring-inset ring-teal-400/25', text: 'text-teal-300', label: 'S' };
   }
-  return { bg: 'bg-surface-container-high', text: 'text-on-surface-variant', label: 'O' };
+  return { bg: 'bg-surface-container-high ring-1 ring-inset ring-white/10', text: 'text-on-surface-variant', label: 'O' };
 }
 
 
