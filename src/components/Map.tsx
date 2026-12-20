@@ -2,10 +2,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import maplibregl, { GeoJSONSource } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import axios from 'axios';
+import { Plus, Minus, Crosshair, RotateCcw } from 'lucide-react';
 import { useStore } from '../store';
 import { SCHOOL_NET_GEOJSON_URL } from '../services';
 import { School } from '../types';
-import { getSchoolNameByLanguage, getSchoolSecondaryNameByLanguage, getSchoolDistrictByLanguage, getSchoolFinancingByLanguage, localizeDistrictValue, localizeFinancingValue } from '../utils';
+import { cn, getSchoolNameByLanguage, getSchoolSecondaryNameByLanguage, getSchoolDistrictByLanguage, getSchoolFinancingByLanguage, localizeDistrictValue, localizeFinancingValue } from '../utils';
 
 type SchoolFeature = GeoJSON.Feature<GeoJSON.Point, {
   schoolId: string;
@@ -19,6 +20,7 @@ const SCHOOLS_SOURCE_ID = 'schools-source';
 const CLUSTERS_LAYER_ID = 'clusters';
 const CLUSTER_COUNT_LAYER_ID = 'cluster-count';
 const SCHOOL_POINTS_LAYER_ID = 'school-points';
+const SCHOOL_HIGHLIGHT_LAYER_ID = 'school-highlight-halo';
 const HK_BOUNDS: maplibregl.LngLatBoundsLike = [
   [113.75, 22.15],
   [114.55, 22.62],
@@ -37,6 +39,7 @@ const Map: React.FC = () => {
   const geojsonData = useRef<any>(null);
   const schoolsById = useRef<Record<string, School>>({});
   const [isMapLoaded, setIsMapLoaded] = useState(false);
+  const [isLocating, setIsLocating] = useState(false);
   const mapReady = useRef(false);
   const currentPopup = useRef<maplibregl.Popup | null>(null);
   const hoverPopup = useRef<maplibregl.Popup | null>(null);
@@ -48,10 +51,13 @@ const Map: React.FC = () => {
     filteredSchools,
     setSelectedSchool,
     selectedSchool,
+    hoveredSchoolId,
     setActiveSchoolNet,
     activeSchoolNet,
     setMapZoom,
     setMapBounds,
+    setUserLocation,
+    listPanelOpen,
     language,
   } = useStore();
 
@@ -284,14 +290,29 @@ const Map: React.FC = () => {
           });
 
           map.current.addLayer({
+            id: SCHOOL_HIGHLIGHT_LAYER_ID,
+            type: 'circle',
+            source: SCHOOLS_SOURCE_ID,
+            filter: ['==', ['get', 'schoolId'], ''],
+            paint: {
+              'circle-color': '#4fd1c5',
+              'circle-radius': 16,
+              'circle-opacity': 0.25,
+              'circle-stroke-color': '#4fd1c5',
+              'circle-stroke-width': 2,
+              'circle-stroke-opacity': 0.9,
+            },
+          });
+
+          map.current.addLayer({
             id: SCHOOL_POINTS_LAYER_ID,
             type: 'circle',
             source: SCHOOLS_SOURCE_ID,
             filter: ['!', ['has', 'point_count']],
             paint: {
-              'circle-color': ['coalesce', ['get', 'color'], '#909499'],
+              'circle-color': ['coalesce', ['get', 'color'], '#64748b'],
               'circle-radius': 7,
-              'circle-stroke-color': '#e2e3e5',
+              'circle-stroke-color': '#0c0f14',
               'circle-stroke-width': 1.5,
               'circle-opacity': 0.95,
             },
@@ -535,6 +556,13 @@ const Map: React.FC = () => {
   }, [selectedSchool, isMapLoaded]);
 
   useEffect(() => {
+    if (!isMapLoaded || !mapReady.current || !map.current) return;
+    if (!map.current.getLayer(SCHOOL_HIGHLIGHT_LAYER_ID)) return;
+    const targetId = hoveredSchoolId || (selectedSchool ? getSchoolId(selectedSchool) : '');
+    map.current.setFilter(SCHOOL_HIGHLIGHT_LAYER_ID, ['==', ['get', 'schoolId'], targetId || '']);
+  }, [hoveredSchoolId, selectedSchool, isMapLoaded]);
+
+  useEffect(() => {
     if (!selectedSchool && currentPopup.current) {
       currentPopup.current.remove();
       currentPopup.current = null;
@@ -545,7 +573,98 @@ const Map: React.FC = () => {
     }
   }, [selectedSchool]);
 
-  return <div ref={mapContainer} className="w-full h-full" />;
+  const handleZoomIn = () => {
+    map.current?.zoomIn({ duration: 220 });
+  };
+
+  const handleZoomOut = () => {
+    map.current?.zoomOut({ duration: 220 });
+  };
+
+  const handleResetView = () => {
+    setActiveSchoolNet(null);
+    map.current?.flyTo({
+      center: [114.1694, 22.3191],
+      zoom: 11,
+      duration: 700,
+    });
+  };
+
+  const handleLocateMe = () => {
+    if (!navigator.geolocation || isLocating) return;
+    setIsLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude } = pos.coords;
+        setUserLocation({ lat: latitude, lng: longitude });
+        map.current?.flyTo({
+          center: [longitude, latitude],
+          zoom: 15,
+          duration: 900,
+        });
+        setIsLocating(false);
+      },
+      () => {
+        setIsLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  };
+
+  return (
+    <div className="w-full h-full relative">
+      <div ref={mapContainer} className="w-full h-full" />
+
+      {/* Floating Interactive Map Controls Dock */}
+      <div
+        className={cn(
+          'fixed bottom-4 z-30 flex flex-col gap-1.5 transition-all duration-200',
+          listPanelOpen ? 'right-3 md:right-[372px]' : 'right-3'
+        )}
+      >
+        <button
+          type="button"
+          onClick={handleLocateMe}
+          disabled={isLocating}
+          aria-label={language === 'zh' ? '定位我的位置' : 'Locate me'}
+          title={language === 'zh' ? '定位我的位置' : 'Locate me'}
+          className="glass-panel w-10 h-10 rounded-xl flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-surface-container-high transition-all cursor-pointer active:scale-[0.95] disabled:opacity-60"
+        >
+          <Crosshair className={cn('w-4 h-4', isLocating && 'animate-spin text-primary')} />
+        </button>
+
+        <div className="glass-panel rounded-xl flex flex-col overflow-hidden divide-y divide-white/8">
+          <button
+            type="button"
+            onClick={handleZoomIn}
+            aria-label={language === 'zh' ? '放大地圖' : 'Zoom in'}
+            title={language === 'zh' ? '放大' : 'Zoom in'}
+            className="w-10 h-9 flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-white/6 transition-colors cursor-pointer active:scale-[0.95]"
+          >
+            <Plus className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={handleZoomOut}
+            aria-label={language === 'zh' ? '縮小地圖' : 'Zoom out'}
+            title={language === 'zh' ? '縮小' : 'Zoom out'}
+            className="w-10 h-9 flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-white/6 transition-colors cursor-pointer active:scale-[0.95]"
+          >
+            <Minus className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={handleResetView}
+            aria-label={language === 'zh' ? '重設香港視角' : 'Reset HK view'}
+            title={language === 'zh' ? '重設香港視角' : 'Reset HK view'}
+            className="w-10 h-9 flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-white/6 transition-colors cursor-pointer active:scale-[0.95]"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 };
 
 function getMarkerColor(schoolLevel: string): string {

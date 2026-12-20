@@ -19,7 +19,7 @@ interface SchoolCardProps {
 }
 
 export default function SchoolCard({ school, isSelected, onClick, style }: SchoolCardProps) {
-  const { language, favorites, toggleFavorite, homeAddress } = useStore();
+  const { language, favorites, toggleFavorite, homeAddress, setHoveredSchoolId } = useStore();
 
   const schoolId = school['School No.'] || '';
   const isFavorited = favorites.includes(schoolId);
@@ -41,6 +41,8 @@ export default function SchoolCard({ school, isSelected, onClick, style }: Schoo
     <div
       style={style}
       onClick={onClick}
+      onMouseEnter={() => schoolId && setHoveredSchoolId(schoolId)}
+      onMouseLeave={() => setHoveredSchoolId(null)}
       role="button"
       tabIndex={0}
       onKeyDown={(e) => {

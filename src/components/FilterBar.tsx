@@ -15,18 +15,18 @@ interface AccordionSectionProps {
 
 function AccordionSection({ title, icon, isOpen, onToggle, count = 0, children }: AccordionSectionProps) {
   return (
-    <div className="border border-outline-variant/60 rounded-xl overflow-hidden bg-surface-container">
+    <div className="border-b border-white/8 last:border-b-0">
       <button
         type="button"
         onClick={onToggle}
-        className="w-full px-3 py-2.5 flex items-center justify-between bg-surface-container-high hover:bg-surface-container-highest transition-colors cursor-pointer"
+        className="w-full px-1 py-2.5 flex items-center justify-between hover:bg-white/4 rounded-lg transition-colors cursor-pointer"
         aria-expanded={isOpen}
       >
         <div className="flex items-center gap-2">
           <span className="text-on-surface-variant">{icon}</span>
-          <span className="text-xs sm:text-sm font-semibold text-on-surface">{title}</span>
+          <span className="text-xs sm:text-sm font-medium text-on-surface">{title}</span>
           {count > 0 && (
-            <span className="text-[9px] sm:text-[10px] font-bold bg-primary text-on-primary rounded-full px-1.5 py-0.5 min-w-4 h-4 flex items-center justify-center">
+            <span className="tabular-nums text-[10px] font-semibold bg-primary/20 text-primary rounded-full px-1.5 py-0.2 min-w-4 h-4 flex items-center justify-center">
               {count}
             </span>
           )}
@@ -41,10 +41,10 @@ function AccordionSection({ title, icon, isOpen, onToggle, count = 0, children }
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.2, ease: 'easeInOut' }}
+            transition={{ duration: 0.18, ease: 'easeInOut' }}
             className="overflow-hidden"
           >
-            <div className="p-2.5 sm:p-3">{children}</div>
+            <div className="pt-1 pb-3.5 px-1">{children}</div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -1099,9 +1099,9 @@ const FilterBar: React.FC = () => {
       {filterBarOpen && (
         <aside
           aria-label={t.title}
-          className="hidden md:block absolute top-[132px] left-3 z-30 w-[360px]"
+          className="hidden md:block absolute top-[104px] left-3 z-30 w-[372px]"
         >
-          <div className="glass-panel rounded-2xl overflow-hidden max-h-[calc(100dvh-190px)] flex flex-col">
+          <div className="glass-panel rounded-2xl overflow-hidden max-h-[calc(100dvh-160px)] flex flex-col">
             <div className="px-4 py-3 border-b border-white/10 bg-surface-container-low/60 flex items-center justify-between flex-shrink-0">
               <p className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">{t.title}</p>
               <button

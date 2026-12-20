@@ -48,6 +48,7 @@ export const useStore = create<AppState>()(persist((set) => ({
   loading: true,
   error: null,
   selectedSchool: null,
+  hoveredSchoolId: null,
   searchQuery: '',
   levelFilter: ['KINDERGARTEN', 'PRIMARY', 'SECONDARY'],
   userLocation: null,
@@ -79,6 +80,7 @@ export const useStore = create<AppState>()(persist((set) => ({
   setLoading: (loading) => set({ loading }),
   setError: (error) => set({ error }),
   setSelectedSchool: (school) => set({ selectedSchool: school }),
+  setHoveredSchoolId: (schoolId) => set({ hoveredSchoolId: schoolId }),
   setSearchQuery: (query) => set((state) => ({
     searchQuery: query,
     filteredSchools: filterSchools(state.schools, getFilterOptions({ ...state, searchQuery: query }))

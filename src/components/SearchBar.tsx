@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { Search, X, SlidersHorizontal, Check } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useStore } from '../store';
+import logo from '../assets/logo.svg';
 import {
   cn,
   getLevelBadgeColor,
@@ -14,6 +15,12 @@ import {
   localizeFinancingValue,
 } from '../utils';
 
+const QUICK_LEVELS = [
+  { key: 'KINDERGARTEN', en: 'Kindergarten', zh: '幼稚園', dot: '#f48fb1' },
+  { key: 'PRIMARY', en: 'Primary', zh: '小學', dot: '#7dd3fc' },
+  { key: 'SECONDARY', en: 'Secondary', zh: '中學', dot: '#4fd1c5' },
+] as const;
+
 const SearchBar: React.FC = () => {
   const {
     schools,
@@ -25,6 +32,7 @@ const SearchBar: React.FC = () => {
     filterBarOpen,
     setFilterBarOpen,
     levelFilter,
+    setLevelFilter,
     genderFilter,
     financingTypeFilter,
     religionFilter,
@@ -41,9 +49,6 @@ const SearchBar: React.FC = () => {
 
   const activeFilterCount = useMemo(() => {
     let count = 0;
-    const defaultLevels = ['KINDERGARTEN', 'PRIMARY', 'SECONDARY'];
-    const isNonDefaultLevels = !(levelFilter.length === 3 && defaultLevels.every((l) => levelFilter.includes(l)));
-    if (isNonDefaultLevels) count += 1;
     if (genderFilter.length > 0) count += genderFilter.length;
     if (financingTypeFilter.length > 0) count += financingTypeFilter.length;
     if (religionFilter.length > 0) count += religionFilter.length;
@@ -51,14 +56,29 @@ const SearchBar: React.FC = () => {
     if (distanceFilter) count += 1;
     if (activeSchoolNet) count += 1;
     return count;
-  }, [levelFilter, genderFilter, financingTypeFilter, religionFilter, districtFilter, distanceFilter, activeSchoolNet]);
+  }, [genderFilter, financingTypeFilter, religionFilter, districtFilter, distanceFilter, activeSchoolNet]);
+
+  const toggleQuickLevel = (key: string) => {
+    const isAllSelected = levelFilter.length === 3;
+    if (isAllSelected) {
+      // One-tap focus on a single level when all are currently active
+      setLevelFilter([key]);
+      return;
+    }
+    if (levelFilter.includes(key)) {
+      const next = levelFilter.filter((l) => l !== key);
+      setLevelFilter(next.length > 0 ? next : ['KINDERGARTEN', 'PRIMARY', 'SECONDARY']);
+    } else {
+      setLevelFilter([...levelFilter, key]);
+    }
+  };
 
   // Debounce search
   React.useEffect(() => {
     const timer = setTimeout(() => {
       setSearchQuery(localQuery);
       setShowDropdown(localQuery.length > 0);
-    }, 180);
+    }, 160);
     return () => clearTimeout(timer);
   }, [localQuery, setSearchQuery]);
 
@@ -141,14 +161,22 @@ const SearchBar: React.FC = () => {
     }
   };
 
+  const isAllLevels = levelFilter.length === 3;
+
   return (
-    <div className="absolute top-[64px] sm:top-[76px] left-2.5 sm:left-3 right-2.5 sm:right-auto sm:w-[360px] z-40 flex flex-col gap-2">
-      <div className="glass-panel rounded-2xl flex items-center px-3 py-1.5 sm:py-2 transition-colors focus-within:border-primary/40">
-        <Search className="text-on-surface-variant w-4 h-4 mr-2.5 flex-shrink-0" />
+    <div className="absolute top-[58px] md:top-3 left-2.5 md:left-3 right-2.5 md:right-auto md:w-[372px] z-40 flex flex-col gap-2">
+      {/* Main Search + Filter Pill */}
+      <div className="glass-panel rounded-2xl h-11 sm:h-12 flex items-center px-2.5 sm:px-3 transition-colors focus-within:border-primary/45">
+        <img
+          src={logo}
+          alt="HK School Finder"
+          className="hidden md:block w-7 h-7 rounded-lg mr-2.5 flex-shrink-0"
+        />
+        <Search className="text-on-surface-variant w-4 h-4 mr-2 flex-shrink-0" />
         <input
           ref={inputRef}
           type="text"
-          placeholder={language === 'zh' ? '搜尋學校名稱...' : 'Search schools...'}
+          placeholder={language === 'zh' ? '搜尋香港學校...' : 'Search HK schools...'}
           className="bg-transparent border-none outline-none focus-visible:outline-none flex-1 text-on-surface placeholder:text-outline font-medium py-1 text-sm min-w-0"
           value={localQuery}
           onChange={(e) => setLocalQuery(e.target.value)}
@@ -185,7 +213,7 @@ const SearchBar: React.FC = () => {
               ? 'bg-primary text-on-primary font-semibold'
               : 'hover:bg-white/10 text-on-surface-variant hover:text-on-surface'
           )}
-          title={language === 'zh' ? '篩選' : 'Filters'}
+          title={language === 'zh' ? '進階篩選' : 'Filters'}
           aria-label={language === 'zh' ? '篩選學校' : 'Filter schools'}
           aria-expanded={filterBarOpen}
         >
@@ -193,7 +221,7 @@ const SearchBar: React.FC = () => {
           {activeFilterCount > 0 && (
             <span
               className={cn(
-                'tabular-nums text-[10px] font-semibold px-1.5 py-0.2 rounded-full leading-4',
+                'tabular-nums text-[10px] font-semibold px-1.5 rounded-full leading-4',
                 filterBarOpen
                   ? 'bg-on-primary/15 text-on-primary'
                   : 'bg-primary text-on-primary'
@@ -205,6 +233,48 @@ const SearchBar: React.FC = () => {
         </button>
       </div>
 
+      {/* One-Tap Interactive Level Pills (doubles as live map marker legend) */}
+      {!showDropdown && (
+        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+          {QUICK_LEVELS.map((item) => {
+            const isSelected = !isAllLevels && levelFilter.includes(item.key);
+            const isMuted = !isAllLevels && !levelFilter.includes(item.key);
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => toggleQuickLevel(item.key)}
+                aria-pressed={isSelected}
+                className={cn(
+                  'h-7 px-2.5 rounded-full text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer active:scale-[0.97] whitespace-nowrap flex-shrink-0 backdrop-blur-md border',
+                  isSelected
+                    ? 'bg-surface-container/95 border-primary/60 text-on-surface shadow-sm'
+                    : isMuted
+                    ? 'bg-surface-container/60 border-white/5 text-outline hover:text-on-surface-variant hover:bg-surface-container/85'
+                    : 'bg-surface-container/85 border-white/10 text-on-surface-variant hover:text-on-surface hover:border-white/20'
+                )}
+              >
+                <span
+                  className={cn('w-2 h-2 rounded-full transition-opacity', isMuted && 'opacity-35')}
+                  style={{ backgroundColor: item.dot }}
+                />
+                <span>{language === 'zh' ? item.zh : item.en}</span>
+              </button>
+            );
+          })}
+          {!isAllLevels && (
+            <button
+              type="button"
+              onClick={() => setLevelFilter(['KINDERGARTEN', 'PRIMARY', 'SECONDARY'])}
+              className="h-7 px-2 rounded-full text-[11px] font-medium text-on-surface-variant hover:text-on-surface bg-surface-container/75 border border-white/8 backdrop-blur-md transition-colors cursor-pointer whitespace-nowrap flex-shrink-0"
+            >
+              {language === 'zh' ? '全部' : 'All'}
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Autocomplete Dropdown */}
       <AnimatePresence>
         {showDropdown && !filterBarOpen && matchingSchools.length > 0 && (
           <motion.div
@@ -212,7 +282,7 @@ const SearchBar: React.FC = () => {
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
+            transition={{ duration: 0.15, ease: [0.2, 0.8, 0.2, 1] }}
             className="glass-panel rounded-2xl overflow-hidden max-h-64 sm:max-h-80 overflow-y-auto panel-scroll"
             id="school-listbox"
             role="listbox"

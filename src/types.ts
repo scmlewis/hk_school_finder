@@ -55,6 +55,7 @@ export interface AppState {
   loading: boolean;
   error: string | null;
   selectedSchool: School | null;
+  hoveredSchoolId: string | null;
   searchQuery: string;
   levelFilter: string[];
   userLocation: { lat: number; lng: number } | null;
@@ -75,6 +76,7 @@ export interface AppState {
   setLoading: (loading: boolean) => void;
   setError: (error: string | null) => void;
   setSelectedSchool: (school: School | null) => void;
+  setHoveredSchoolId: (schoolId: string | null) => void;
   setSearchQuery: (query: string) => void;
   setLevelFilter: (levels: string[]) => void;
   setUserLocation: (location: { lat: number; lng: number } | null) => void;

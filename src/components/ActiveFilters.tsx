@@ -61,22 +61,6 @@ export default function ActiveFilters() {
       });
     }
 
-    const defaultLevels = ['KINDERGARTEN', 'PRIMARY', 'SECONDARY'];
-    const isNonDefaultLevels = !(levelFilter.length === 3 && defaultLevels.every(l => levelFilter.includes(l)));
-    if (isNonDefaultLevels) {
-      const levelLabels = levelFilter.map(l => {
-        if (l.includes('KINDERGARTEN')) return language === 'zh' ? '幼稚園' : 'Kindergarten';
-        if (l.includes('PRIMARY')) return language === 'zh' ? '小學' : 'Primary';
-        if (l.includes('SECONDARY')) return language === 'zh' ? '中學' : 'Secondary';
-        return l;
-      }).join(', ');
-      result.push({
-        id: 'level',
-        label: `${t.level}: ${levelLabels}`,
-        onRemove: () => setLevelFilter(defaultLevels),
-      });
-    }
-
     if (genderFilter.length > 0) {
       result.push({
         id: 'gender',

@@ -8,7 +8,7 @@ import SchoolCard from './SchoolCard';
 import { cn } from '../utils';
 
 const CARD_HEIGHT = 94;
-const PANEL_WIDTH = 360;
+const PANEL_WIDTH = 352;
 
 interface SchoolRowProps {
   index: number;
@@ -239,7 +239,7 @@ export default function ListPanel() {
       <aside
         ref={containerRef}
         aria-label={t.title}
-        className="hidden md:flex fixed top-[76px] right-3 bottom-3 z-40 glass-panel rounded-2xl flex-col overflow-hidden"
+        className="hidden md:flex fixed top-[68px] right-3 bottom-3 z-40 glass-panel rounded-2xl flex-col overflow-hidden"
         style={{ width: PANEL_WIDTH }}
       >
         <ListContent

@@ -42,14 +42,13 @@ export default function App() {
       ? {
           appName: '香港學校地圖',
           skipToContent: '跳至主要內容',
-          loading: '載入香港學校資料中...',
           errorTitle: '無法載入學校資料',
           retry: '重新載入',
           about: '關於',
           aboutTitle: '關於香港學校地圖',
           aboutOrigin: '資料來源：香港教育局（EDB）及 Data.gov.hk 公開數據集。',
-          aboutHowTo: '使用方式：輸入學校名稱搜尋，或展開篩選面板按級別、地區、資助類別、性別及宗教縮小範圍。',
-          aboutMap: '地圖操作：點擊地圖上的學校標記查看詳細資料、附近港鐵站步程及聯絡方式；點擊校網邊界可篩選該校網學校。',
+          aboutHowTo: '使用方式：輸入學校名稱搜尋，點擊快速級別膠囊切換幼稚園/小學/中學，或展開篩選器按地區與資助類別縮小範圍。',
+          aboutMap: '地圖操作：點擊學校標記檢視詳細資訊與港鐵步程；點擊校網多邊形即可篩選該校網學校。',
           close: '關閉',
           data: 'EDB · Data.gov.hk',
           map: '地圖',
@@ -64,14 +63,13 @@ export default function App() {
       : {
           appName: 'HK School Finder',
           skipToContent: 'Skip to main content',
-          loading: 'Loading HK school data...',
           errorTitle: 'Unable to load school data',
           retry: 'Reload',
           about: 'About',
           aboutTitle: 'About HK School Finder',
           aboutOrigin: 'Data sourced from the Hong Kong Education Bureau (EDB) and Data.gov.hk open datasets.',
-          aboutHowTo: 'Search by school name in English or Traditional Chinese, then refine by level, district, financing type, gender, or religion.',
-          aboutMap: 'Select any map marker to inspect school details, nearby MTR walking times, and contact links. Click a school net polygon to filter within that boundary.',
+          aboutHowTo: 'Search by school name, toggle level pills for one-tap filtering, or open Filters for district, financing, gender, and religion.',
+          aboutMap: 'Select any marker for school details and nearby MTR walking times. Click a school net polygon to filter within that boundary.',
           close: 'Close',
           data: 'EDB · Data.gov.hk',
           map: 'Map',
@@ -113,7 +111,7 @@ export default function App() {
     };
 
     loadData();
-    const timer = setTimeout(() => setDeferMap(true), 250);
+    const timer = setTimeout(() => setDeferMap(true), 200);
     return () => clearTimeout(timer);
   }, [setSchools, setLoading, setError]);
 
@@ -147,6 +145,8 @@ export default function App() {
     );
   }
 
+  const isMapView = activeView === 'map';
+
   return (
     <div className="h-dvh w-full relative overflow-hidden bg-surface font-sans">
       <a
@@ -158,157 +158,131 @@ export default function App() {
 
       <Loading visible={loading} />
 
-      {/* Unified Floating Header Dock */}
-      <header className="fixed top-2.5 sm:top-3 left-2.5 sm:left-3 right-2.5 sm:right-3 z-50 pointer-events-none">
-        <div className="glass-panel pointer-events-auto h-12 sm:h-14 px-2 sm:px-3 rounded-2xl flex items-center justify-between gap-2">
-          {/* Brand */}
+      {/* Compact Floating Navigation Pill (leaves map center open on desktop) */}
+      <header
+        className={cn(
+          'fixed top-2.5 sm:top-3 z-50 pointer-events-none flex items-center',
+          isMapView
+            ? 'left-2.5 right-2.5 md:left-auto md:right-3 justify-between md:justify-end'
+            : 'left-2.5 sm:left-3 right-2.5 sm:right-3 justify-between'
+        )}
+      >
+        {/* Brand badge: always shown on mobile or on non-map views; on desktop map view brand is inside SearchBar */}
+        <button
+          type="button"
+          onClick={() => setActiveView('map')}
+          className={cn(
+            'glass-panel pointer-events-auto h-11 sm:h-12 px-2.5 sm:px-3 rounded-2xl flex items-center gap-2 hover:bg-surface-container-high/90 transition-colors cursor-pointer min-w-0',
+            isMapView && 'md:hidden'
+          )}
+        >
+          <img src={logo} alt="" className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex-shrink-0" />
+          <span className="text-xs sm:text-sm font-semibold text-on-surface tracking-tight truncate hidden xs:inline sm:inline">
+            {t.appName}
+          </span>
+        </button>
+
+        {/* Floating Nav & Utility Dock */}
+        <nav
+          aria-label="Primary navigation"
+          className="glass-panel pointer-events-auto h-11 sm:h-12 px-1.5 sm:px-2 rounded-2xl flex items-center gap-1 sm:gap-1.5 flex-shrink-0"
+        >
+          {/* View Switcher */}
+          <div className="flex items-center bg-surface-container-low/80 border border-white/5 rounded-xl p-0.5 gap-0.5">
+            {([
+              { id: 'map', label: t.map, icon: MapIcon },
+              { id: 'stats', label: t.stats, icon: BarChart3 },
+              { id: 'favorites', label: t.favorites, icon: Star },
+            ] as const).map((tab) => {
+              const Icon = tab.icon;
+              const active = activeView === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveView(tab.id)}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(
+                    'relative px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer active:scale-[0.98]',
+                    active
+                      ? 'bg-primary text-on-primary font-semibold'
+                      : 'text-on-surface-variant hover:text-on-surface hover:bg-white/5'
+                  )}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">{tab.label}</span>
+                  {tab.id === 'favorites' && favorites.length > 0 && (
+                    <span
+                      className={cn(
+                        'tabular-nums text-[10px] font-semibold px-1.5 rounded-full leading-4',
+                        active ? 'bg-on-primary/15 text-on-primary' : 'bg-primary/20 text-primary'
+                      )}
+                    >
+                      {favorites.length}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="hidden sm:block w-px h-4 bg-white/10" />
+
+          {/* List Toggle */}
           <button
             type="button"
-            onClick={() => setActiveView('map')}
-            className="flex items-center gap-2 sm:gap-2.5 pl-1 pr-2 py-1 rounded-xl hover:bg-white/5 transition-colors cursor-pointer min-w-0"
+            onClick={() => {
+              if (!isMapView) {
+                setActiveView('map');
+                setListPanelOpen(true);
+              } else {
+                setListPanelOpen(!listPanelOpen);
+              }
+            }}
+            aria-pressed={isMapView && listPanelOpen}
+            aria-label={language === 'zh' ? '列表模式' : 'Toggle list view'}
+            className={cn(
+              'h-8 px-2.5 rounded-xl text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer active:scale-[0.98] border',
+              isMapView && listPanelOpen
+                ? 'bg-primary text-on-primary border-primary font-semibold'
+                : 'bg-surface-container-low/80 border-white/5 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high'
+            )}
           >
-            <img src={logo} alt="" className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex-shrink-0" />
-            <span className="text-sm sm:text-base font-semibold text-on-surface tracking-tight truncate">
-              {t.appName}
-            </span>
+            <List className="w-3.5 h-3.5" />
+            <span className="hidden lg:inline">{t.listView}</span>
           </button>
 
-          {/* Primary Navigation & Utilities */}
-          <nav aria-label="Primary navigation" className="flex items-center gap-1 sm:gap-1.5 flex-shrink-0">
-            {/* View Switcher */}
-            <div className="flex items-center bg-surface-container-low/90 border border-white/5 rounded-xl p-1 gap-0.5">
-              <button
-                type="button"
-                onClick={() => setActiveView('map')}
-                aria-current={activeView === 'map' ? 'page' : undefined}
-                className={cn(
-                  'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer active:scale-[0.98]',
-                  activeView === 'map'
-                    ? 'bg-primary text-on-primary font-semibold shadow-sm'
-                    : 'text-on-surface-variant hover:text-on-surface hover:bg-white/5'
-                )}
-              >
-                <MapIcon className="w-3.5 h-3.5" />
-                <span className="hidden xs:inline sm:inline">{t.map}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveView('stats')}
-                aria-current={activeView === 'stats' ? 'page' : undefined}
-                className={cn(
-                  'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer active:scale-[0.98]',
-                  activeView === 'stats'
-                    ? 'bg-primary text-on-primary font-semibold shadow-sm'
-                    : 'text-on-surface-variant hover:text-on-surface hover:bg-white/5'
-                )}
-              >
-                <BarChart3 className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">{t.stats}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveView('favorites')}
-                aria-current={activeView === 'favorites' ? 'page' : undefined}
-                className={cn(
-                  'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer active:scale-[0.98] relative',
-                  activeView === 'favorites'
-                    ? 'bg-primary text-on-primary font-semibold shadow-sm'
-                    : 'text-on-surface-variant hover:text-on-surface hover:bg-white/5'
-                )}
-              >
-                <Star className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">{t.favorites}</span>
-                {favorites.length > 0 && (
-                  <span
-                    className={cn(
-                      'tabular-nums text-[10px] font-semibold px-1.5 py-0.2 rounded-full leading-4',
-                      activeView === 'favorites'
-                        ? 'bg-on-primary/15 text-on-primary'
-                        : 'bg-primary/20 text-primary'
-                    )}
-                  >
-                    {favorites.length}
-                  </span>
-                )}
-              </button>
-            </div>
+          {/* Compact Language Toggle (single button flip saves space) */}
+          <button
+            type="button"
+            onClick={() => setLanguage(language === 'en' ? 'zh' : 'en')}
+            aria-label={language === 'en' ? 'Switch to Traditional Chinese' : '切換至英文'}
+            className="h-8 px-2.5 rounded-xl bg-surface-container-low/80 border border-white/5 text-[11px] font-semibold text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-all cursor-pointer active:scale-[0.98]"
+          >
+            {language === 'en' ? '繁中' : 'EN'}
+          </button>
 
-            <div className="hidden sm:block w-px h-5 bg-white/10 mx-0.5" />
-
-            {/* List Drawer Toggle */}
-            <button
-              type="button"
-              onClick={() => {
-                if (activeView !== 'map') {
-                  setActiveView('map');
-                  setListPanelOpen(true);
-                } else {
-                  setListPanelOpen(!listPanelOpen);
-                }
-              }}
-              aria-pressed={activeView === 'map' && listPanelOpen}
-              aria-label={language === 'zh' ? '列表模式' : 'Toggle list view'}
-              className={cn(
-                'h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer active:scale-[0.98] border',
-                activeView === 'map' && listPanelOpen
-                  ? 'bg-primary text-on-primary border-primary font-semibold'
-                  : 'bg-surface-container-low/90 border-white/5 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high'
-              )}
-            >
-              <List className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              <span className="hidden md:inline">{t.listView}</span>
-            </button>
-
-            {/* Language Toggle */}
-            <div className="flex items-center bg-surface-container-low/90 border border-white/5 rounded-xl p-1 gap-0.5">
-              <button
-                type="button"
-                onClick={() => setLanguage('en')}
-                className={cn(
-                  'px-2 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer active:scale-[0.98]',
-                  language === 'en'
-                    ? 'bg-surface-container-highest text-on-surface'
-                    : 'text-on-surface-variant hover:text-on-surface'
-                )}
-              >
-                EN
-              </button>
-              <button
-                type="button"
-                onClick={() => setLanguage('zh')}
-                className={cn(
-                  'px-2 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer active:scale-[0.98]',
-                  language === 'zh'
-                    ? 'bg-surface-container-highest text-on-surface'
-                    : 'text-on-surface-variant hover:text-on-surface'
-                )}
-              >
-                繁中
-              </button>
-            </div>
-
-            {/* About Button */}
-            <button
-              type="button"
-              onClick={() => setIsAboutOpen(true)}
-              aria-label={t.about}
-              className="h-8 w-8 sm:h-9 sm:w-9 rounded-xl bg-surface-container-low/90 border border-white/5 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-all flex items-center justify-center cursor-pointer active:scale-[0.98]"
-            >
-              <Info className="w-4 h-4" />
-            </button>
-          </nav>
-        </div>
+          {/* About Button */}
+          <button
+            type="button"
+            onClick={() => setIsAboutOpen(true)}
+            aria-label={t.about}
+            className="h-8 w-8 rounded-xl bg-surface-container-low/80 border border-white/5 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-all flex items-center justify-center cursor-pointer active:scale-[0.98]"
+          >
+            <Info className="w-3.5 h-3.5" />
+          </button>
+        </nav>
       </header>
 
       {/* Main Content */}
       <main id="main-content" className="w-full h-full relative">
-        {activeView === 'map' ? (
+        {isMapView ? (
           <>
             <div className="w-full h-full relative">
               <SearchBar />
               <FilterBar />
               {!filterBarOpen && (
-                <div className="absolute top-[118px] sm:top-[128px] left-2.5 sm:left-3 right-2.5 sm:right-auto z-30 sm:w-[360px] pointer-events-none">
+                <div className="absolute top-[148px] md:top-[104px] left-2.5 md:left-3 right-2.5 md:right-auto z-30 md:w-[372px] pointer-events-none">
                   <div className="pointer-events-auto">
                     <ActiveFilters />
                   </div>
@@ -333,9 +307,9 @@ export default function App() {
             {listPanelOpen && <ListPanel />}
             <BottomSheet />
 
-            {/* Map-only Compact Telemetry Pill */}
+            {/* Minimal Bottom-Left Telemetry Pill */}
             <div className="fixed bottom-3 left-3 z-10 pointer-events-none hidden sm:block">
-              <div className="glass-panel rounded-xl px-3 py-1.5 flex items-center gap-2.5 text-xs">
+              <div className="glass-panel rounded-xl px-2.5 py-1.5 flex items-center gap-2 text-[11px]">
                 <span className="inline-flex items-center gap-1.5 text-on-surface font-medium tabular-nums">
                   <span className="w-1.5 h-1.5 rounded-full bg-primary" />
                   {filteredSchools.length.toLocaleString()}
@@ -344,7 +318,7 @@ export default function App() {
                   </span>
                 </span>
                 <span className="w-px h-3 bg-white/10" />
-                <span className="text-[11px] text-outline font-mono">{t.data}</span>
+                <span className="text-[10px] text-outline font-mono">{t.data}</span>
               </div>
             </div>
           </>
