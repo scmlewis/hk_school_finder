@@ -8,7 +8,7 @@ type Props = {
 };
 
 export default function Loading({ visible }: Props) {
-  const { language } = useStore();
+  const language = useStore((s) => s.language);
   const [mounted, setMounted] = useState(visible);
   const [exiting, setExiting] = useState(false);
 

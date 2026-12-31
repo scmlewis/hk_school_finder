@@ -1,8 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { motion, AnimatePresence, useDragControls } from 'motion/react';
+import { useShallow } from 'zustand/react/shallow';
 import { X, Globe, Phone, MapPin, Train, Navigation, Share2, Star, Check, Copy, Home } from 'lucide-react';
 import { useStore } from '../store';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 import { MTR_STATIONS, getDistance } from '../services';
+import { extractSchoolNetId } from './filterOptions';
 import {
   cn,
   getSchoolAddressByLanguage,
@@ -23,10 +26,33 @@ import {
 const MAX_MTR_DISTANCE_KM = 1.5;
 
 const BottomSheet: React.FC = () => {
-  const { selectedSchool, setSelectedSchool, language, favorites, toggleFavorite, homeAddress } = useStore();
+  const {
+    selectedSchool,
+    setSelectedSchool,
+    setActiveSchoolNet,
+    language,
+    favorites,
+    toggleFavorite,
+    homeAddress,
+  } = useStore(
+    useShallow((s) => ({
+      selectedSchool: s.selectedSchool,
+      setSelectedSchool: s.setSelectedSchool,
+      setActiveSchoolNet: s.setActiveSchoolNet,
+      language: s.language,
+      favorites: s.favorites,
+      toggleFavorite: s.toggleFavorite,
+      homeAddress: s.homeAddress,
+    }))
+  );
+
   const [activeTab, setActiveTab] = useState<'overview' | 'commute'>('overview');
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedAddress, setCopiedAddress] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const dragControls = useDragControls();
+
+  useFocusTrap(dialogRef, Boolean(selectedSchool));
 
   useEffect(() => {
     setCopiedLink(false);
@@ -51,9 +77,11 @@ const BottomSheet: React.FC = () => {
         gender: '學生性別',
         level: '學校級別',
         district: '分區',
+        schoolNet: '小一校網',
+        netPrefix: '校網',
+        filterByNet: '按此校網篩選',
         religion: '宗教',
         session: '授課時間',
-        address: '地址',
         noReligion: '未提供',
         noSession: '未提供',
         website: '網站',
@@ -68,8 +96,10 @@ const BottomSheet: React.FC = () => {
         fromHome: '距離住家位置',
         walk: '步行',
         km: '公里',
+        m: '米',
         minutes: '分鐘',
         close: '關閉',
+        tabsLabel: '學校詳情分頁',
       }
     : {
         tabOverview: 'Overview',
@@ -78,9 +108,11 @@ const BottomSheet: React.FC = () => {
         gender: 'Gender',
         level: 'Level',
         district: 'District',
+        schoolNet: 'POA School Net',
+        netPrefix: 'Net',
+        filterByNet: 'Filter by this school net',
         religion: 'Religion',
         session: 'Session',
-        address: 'Address',
         noReligion: 'Not specified',
         noSession: 'Not specified',
         website: 'Website',
@@ -95,8 +127,10 @@ const BottomSheet: React.FC = () => {
         fromHome: 'Distance from home',
         walk: 'walk',
         km: 'km',
+        m: 'm',
         minutes: 'min',
         close: 'Close',
+        tabsLabel: 'School details tabs',
       };
 
   const nearbyStations = useMemo(() => {
@@ -123,7 +157,8 @@ const BottomSheet: React.FC = () => {
     return getDistance(homeAddress.lat, homeAddress.lng, lat, lng);
   }, [selectedSchool, homeAddress]);
 
-  const isFavorited = selectedSchool ? favorites.includes(selectedSchool['School No.']) : false;
+  const schoolNetId = selectedSchool ? extractSchoolNetId(selectedSchool) : '';
+  const isFavorited = selectedSchool ? favorites.includes(selectedSchool['School No.'] || '') : false;
 
   const handleShare = async () => {
     if (!selectedSchool) return;
@@ -155,6 +190,13 @@ const BottomSheet: React.FC = () => {
     }
   };
 
+  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      setActiveTab((prev) => (prev === 'overview' ? 'commute' : 'overview'));
+    }
+  };
+
   return (
     <AnimatePresence>
       {selectedSchool && (
@@ -169,14 +211,18 @@ const BottomSheet: React.FC = () => {
           />
 
           <motion.div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-label={getSchoolNameByLanguage(selectedSchool, language)}
+            tabIndex={-1}
             initial={{ y: '100%' }}
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{ type: 'spring', damping: 30, stiffness: 320 }}
             drag="y"
+            dragListener={false}
+            dragControls={dragControls}
             dragConstraints={{ top: 0, bottom: 0 }}
             dragElastic={0.18}
             onDragEnd={(_, info) => {
@@ -186,16 +232,26 @@ const BottomSheet: React.FC = () => {
             }}
             className="fixed bottom-0 left-0 right-0 z-50 mx-auto max-w-lg max-h-[82dvh] w-full flex flex-col"
           >
+            {/* Polite status for copy actions */}
+            <div className="sr-only" aria-live="polite" aria-atomic="true">
+              {copiedLink ? t.copied : copiedAddress ? t.copied : ''}
+            </div>
+
             <div className="glass-panel rounded-t-2xl sm:rounded-t-3xl border-b-0 overflow-y-auto panel-scroll px-4 sm:px-6 pt-3 pb-7">
-              {/* Drag Handle */}
-              <button
-                type="button"
-                onClick={() => setSelectedSchool(null)}
-                className="w-full flex justify-center pb-3 cursor-grab active:cursor-grabbing group"
-                aria-label={t.close}
+              {/* Drag Handle (scoped drag listener + touch-none so inner scroll never conflicts) */}
+              <div
+                onPointerDown={(e) => dragControls.start(e)}
+                className="w-full flex justify-center pb-3 cursor-grab active:cursor-grabbing touch-none"
               >
-                <div className="w-10 h-1 bg-white/20 group-hover:bg-white/35 transition-colors rounded-full" />
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedSchool(null)}
+                  className="py-1 px-6 cursor-pointer group"
+                  aria-label={t.close}
+                >
+                  <div className="w-10 h-1 bg-white/25 group-hover:bg-white/40 transition-colors rounded-full" />
+                </button>
+              </div>
 
               {/* Compact Hero Header */}
               <div className="flex justify-between items-start gap-3 mb-4">
@@ -210,6 +266,19 @@ const BottomSheet: React.FC = () => {
                         </span>
                       );
                     })()}
+                    {schoolNetId && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveSchoolNet(schoolNetId);
+                          setSelectedSchool(null);
+                        }}
+                        title={t.filterByNet}
+                        className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-primary/15 text-primary ring-1 ring-inset ring-primary/30 hover:bg-primary/25 transition-colors cursor-pointer"
+                      >
+                        {t.netPrefix} {schoolNetId}
+                      </button>
+                    )}
                     <span className="text-xs text-on-surface-variant truncate">
                       {getLocalizedDistrictLabel(selectedSchool, language) || '—'} · {getLocalizedFinancingLabel(selectedSchool, language)}
                     </span>
@@ -226,30 +295,31 @@ const BottomSheet: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => toggleFavorite(selectedSchool['School No.'])}
+                    aria-pressed={isFavorited}
                     aria-label={isFavorited ? t.unsave : t.save}
                     title={isFavorited ? t.unsave : t.save}
                     className={cn(
-                      'w-8 h-8 rounded-xl flex items-center justify-center transition-all cursor-pointer active:scale-[0.95] border',
+                      'w-9 h-9 rounded-xl flex items-center justify-center transition-all cursor-pointer active:scale-[0.95] border',
                       isFavorited
                         ? 'bg-primary/15 border-primary/40 text-primary'
                         : 'bg-surface-container-high border-white/5 text-on-surface-variant hover:text-on-surface'
                     )}
                   >
-                    <Star className={cn('w-4 h-4', isFavorited && 'fill-current')} />
+                    <Star className={cn('w-4 h-4', isFavorited && 'fill-current')} aria-hidden="true" />
                   </button>
                   <button
                     type="button"
                     onClick={() => setSelectedSchool(null)}
                     aria-label={t.close}
-                    className="w-8 h-8 bg-surface-container-high hover:bg-surface-container-highest border border-white/5 rounded-xl text-on-surface-variant hover:text-on-surface transition-colors flex items-center justify-center cursor-pointer"
+                    className="w-9 h-9 bg-surface-container-high hover:bg-surface-container-highest border border-white/5 rounded-xl text-on-surface-variant hover:text-on-surface transition-colors flex items-center justify-center cursor-pointer"
                   >
-                    <X className="w-4 h-4" />
+                    <X className="w-4 h-4" aria-hidden="true" />
                   </button>
                 </div>
               </div>
 
-              {/* Single-Row Action Bar */}
-              <div className="flex items-center gap-2 mb-4">
+              {/* Responsive Action Bar (wraps cleanly at 375px / high text zoom) */}
+              <div className="flex flex-wrap items-center gap-2 mb-4">
                 {selectedSchool.Longitude && selectedSchool.Latitude && (
                   <a
                     href={homeAddress
@@ -258,9 +328,9 @@ const BottomSheet: React.FC = () => {
                     }
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex-1 flex items-center justify-center gap-1.5 bg-primary text-on-primary py-2 px-3 rounded-xl font-semibold text-xs transition-all hover:brightness-110 active:scale-[0.98]"
+                    className="flex-1 min-w-[100px] min-h-9 flex items-center justify-center gap-1.5 bg-primary text-on-primary py-2 px-3 rounded-xl font-semibold text-xs transition-all hover:brightness-110 active:scale-[0.98]"
                   >
-                    <Navigation className="w-3.5 h-3.5" />
+                    <Navigation className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>{t.directions}</span>
                   </a>
                 )}
@@ -269,18 +339,18 @@ const BottomSheet: React.FC = () => {
                     href={safeHref(selectedSchool.Website)!}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex-1 flex items-center justify-center gap-1.5 bg-surface-container-high hover:bg-surface-container-highest border border-white/5 text-on-surface py-2 px-3 rounded-xl font-medium text-xs transition-all active:scale-[0.98]"
+                    className="flex-1 min-w-[84px] min-h-9 flex items-center justify-center gap-1.5 bg-surface-container-high hover:bg-surface-container-highest border border-white/5 text-on-surface py-2 px-3 rounded-xl font-medium text-xs transition-all active:scale-[0.98]"
                   >
-                    <Globe className="w-3.5 h-3.5 text-on-surface-variant" />
+                    <Globe className="w-3.5 h-3.5 text-on-surface-variant" aria-hidden="true" />
                     <span>{t.website}</span>
                   </a>
                 )}
                 {selectedSchool.Telephone && (
                   <a
                     href={`tel:${selectedSchool.Telephone.replace(/[^+\d]/g, '')}`}
-                    className="flex-1 flex items-center justify-center gap-1.5 bg-surface-container-high hover:bg-surface-container-highest border border-white/5 text-on-surface py-2 px-3 rounded-xl font-medium text-xs transition-all active:scale-[0.98]"
+                    className="flex-1 min-w-[76px] min-h-9 flex items-center justify-center gap-1.5 bg-surface-container-high hover:bg-surface-container-highest border border-white/5 text-on-surface py-2 px-3 rounded-xl font-medium text-xs transition-all active:scale-[0.98]"
                   >
-                    <Phone className="w-3.5 h-3.5 text-on-surface-variant" />
+                    <Phone className="w-3.5 h-3.5 text-on-surface-variant" aria-hidden="true" />
                     <span>{t.call}</span>
                   </a>
                 )}
@@ -288,40 +358,55 @@ const BottomSheet: React.FC = () => {
                   type="button"
                   onClick={handleShare}
                   aria-label={t.share}
-                  className="px-3 py-2 rounded-xl bg-surface-container-high hover:bg-surface-container-highest border border-white/5 text-on-surface-variant hover:text-on-surface text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-[0.98]"
+                  className="min-h-9 px-3 py-2 rounded-xl bg-surface-container-high hover:bg-surface-container-highest border border-white/5 text-on-surface-variant hover:text-on-surface text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-[0.98]"
                 >
-                  {copiedLink ? <Check className="w-3.5 h-3.5 text-primary" /> : <Share2 className="w-3.5 h-3.5" />}
-                  <span className={cn('hidden sm:inline', copiedLink && 'text-primary')}>
+                  {copiedLink ? <Check className="w-3.5 h-3.5 text-primary" aria-hidden="true" /> : <Share2 className="w-3.5 h-3.5" aria-hidden="true" />}
+                  <span className={cn(copiedLink && 'text-primary')}>
                     {copiedLink ? t.copied : t.share}
                   </span>
                 </button>
               </div>
 
-              {/* Interactive Segmented Tabs */}
-              <div className="grid grid-cols-2 bg-surface-container-low/90 border border-white/5 rounded-xl p-1 mb-4">
+              {/* WAI-ARIA Interactive Segmented Tabs */}
+              <div
+                role="tablist"
+                aria-label={t.tabsLabel}
+                onKeyDown={handleTabKeyDown}
+                className="grid grid-cols-2 bg-surface-container-low/90 border border-white/5 rounded-xl p-1 mb-4"
+              >
                 <button
+                  id="sheet-tab-overview"
                   type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'overview'}
+                  aria-controls="sheet-panel-overview"
+                  tabIndex={activeTab === 'overview' ? 0 : -1}
                   onClick={() => setActiveTab('overview')}
                   className={cn(
-                    'py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer',
+                    'min-h-8 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer',
                     activeTab === 'overview'
-                      ? 'bg-surface-container-highest text-on-surface font-semibold shadow-sm'
+                      ? 'bg-surface-container-highest text-on-surface font-semibold'
                       : 'text-on-surface-variant hover:text-on-surface'
                   )}
                 >
                   {t.tabOverview}
                 </button>
                 <button
+                  id="sheet-tab-commute"
                   type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'commute'}
+                  aria-controls="sheet-panel-commute"
+                  tabIndex={activeTab === 'commute' ? 0 : -1}
                   onClick={() => setActiveTab('commute')}
                   className={cn(
-                    'py-1.5 rounded-lg text-xs font-medium transition-all flex items-center justify-center gap-1.5 cursor-pointer',
+                    'min-h-8 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center justify-center gap-1.5 cursor-pointer',
                     activeTab === 'commute'
-                      ? 'bg-surface-container-highest text-on-surface font-semibold shadow-sm'
+                      ? 'bg-surface-container-highest text-on-surface font-semibold'
                       : 'text-on-surface-variant hover:text-on-surface'
                   )}
                 >
-                  <Train className="w-3.5 h-3.5" />
+                  <Train className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{t.tabCommute}</span>
                   {nearbyStations.length > 0 && (
                     <span className="tabular-nums text-[10px] px-1.5 rounded-full bg-primary/20 text-primary font-semibold">
@@ -331,24 +416,27 @@ const BottomSheet: React.FC = () => {
                 </button>
               </div>
 
-              {/* Tab Content */}
+              {/* Tab Panels */}
               <AnimatePresence mode="wait">
                 {activeTab === 'overview' ? (
                   <motion.div
                     key="overview"
+                    id="sheet-panel-overview"
+                    role="tabpanel"
+                    aria-labelledby="sheet-tab-overview"
                     initial={{ opacity: 0, y: 4 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -4 }}
                     transition={{ duration: 0.14 }}
                     className="space-y-3"
                   >
-                    {/* Clean Hairline Key-Value List (replaces heavy card grid) */}
                     <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 px-1">
                       {[
                         { label: t.level, value: getLocalizedLevelLabel(selectedSchool, language) },
                         { label: t.gender, value: getLocalizedGenderLabel(selectedSchool, language) },
                         { label: t.religion, value: getLocalizedReligionLabel(selectedSchool, language) || t.noReligion },
                         { label: t.session, value: getLocalizedSessionLabel(getSchoolSessionByLanguage(selectedSchool, 'en'), language) || t.noSession },
+                        ...(schoolNetId ? [{ label: t.schoolNet, value: `${t.netPrefix} ${schoolNetId}` }] : []),
                       ].map((row) => (
                         <div key={row.label} className="pb-2 border-b border-white/6">
                           <dt className="text-[11px] text-outline font-medium">{row.label}</dt>
@@ -362,7 +450,7 @@ const BottomSheet: React.FC = () => {
                     {/* Address with 1-Click Copy */}
                     <div className="flex items-start justify-between gap-2.5 bg-surface-container-low/70 border border-white/6 rounded-xl p-3">
                       <div className="flex items-start gap-2.5 min-w-0">
-                        <MapPin className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" />
+                        <MapPin className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" aria-hidden="true" />
                         <p className="text-xs sm:text-sm text-on-surface leading-relaxed">
                           {getSchoolAddressByLanguage(selectedSchool, language)}
                         </p>
@@ -372,12 +460,12 @@ const BottomSheet: React.FC = () => {
                         onClick={handleCopyAddress}
                         aria-label={t.copyAddress}
                         title={copiedAddress ? t.copied : t.copyAddress}
-                        className="p-1.5 rounded-lg hover:bg-white/10 text-on-surface-variant hover:text-on-surface transition-colors flex-shrink-0 cursor-pointer"
+                        className="w-8 h-8 rounded-lg hover:bg-white/10 text-on-surface-variant hover:text-on-surface transition-colors flex items-center justify-center flex-shrink-0 cursor-pointer"
                       >
                         {copiedAddress ? (
-                          <Check className="w-3.5 h-3.5 text-primary" />
+                          <Check className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
                         ) : (
-                          <Copy className="w-3.5 h-3.5" />
+                          <Copy className="w-3.5 h-3.5" aria-hidden="true" />
                         )}
                       </button>
                     </div>
@@ -385,6 +473,9 @@ const BottomSheet: React.FC = () => {
                 ) : (
                   <motion.div
                     key="commute"
+                    id="sheet-panel-commute"
+                    role="tabpanel"
+                    aria-labelledby="sheet-tab-commute"
                     initial={{ opacity: 0, y: 4 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -4 }}
@@ -394,12 +485,12 @@ const BottomSheet: React.FC = () => {
                     {homeDistanceKm !== null && (
                       <div className="flex items-center justify-between bg-primary/10 border border-primary/25 rounded-xl px-3.5 py-2.5">
                         <div className="flex items-center gap-2">
-                          <Home className="w-4 h-4 text-primary" />
+                          <Home className="w-4 h-4 text-primary" aria-hidden="true" />
                           <span className="text-xs font-medium text-on-surface">{t.fromHome}</span>
                         </div>
                         <span className="text-xs font-mono font-semibold text-primary tabular-nums">
                           {homeDistanceKm < 1
-                            ? `${Math.round(homeDistanceKm * 1000)} m`
+                            ? `${Math.round(homeDistanceKm * 1000)} ${t.m}`
                             : `${homeDistanceKm.toFixed(1)} ${t.km}`}
                         </span>
                       </div>
@@ -418,7 +509,7 @@ const BottomSheet: React.FC = () => {
                               <div className="flex items-center justify-between gap-2">
                                 <div className="flex items-center gap-2.5 min-w-0">
                                   <div className="w-7 h-7 rounded-lg bg-surface-container-high flex items-center justify-center flex-shrink-0">
-                                    <Train className="w-3.5 h-3.5 text-primary" />
+                                    <Train className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
                                   </div>
                                   <div className="min-w-0">
                                     <p className="text-xs sm:text-sm font-medium text-on-surface truncate">

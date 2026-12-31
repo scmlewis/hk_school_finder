@@ -69,7 +69,7 @@ export interface AppState {
   districtFilter: string | null;
   favorites: string[];
   filterPresets: FilterPreset[];
-  homeAddress: { lat: number; lng: number } | null;
+  homeAddress: { lat: number; lng: number; label?: string } | null;
   mapBounds: MapBounds | null;
   
   setSchools: (schools: School[]) => void;
@@ -93,7 +93,7 @@ export interface AppState {
   saveFilterPreset: (name: string) => void;
   loadFilterPreset: (id: string) => void;
   deleteFilterPreset: (id: string) => void;
-  setHomeAddress: (location: { lat: number; lng: number } | null) => void;
+  setHomeAddress: (location: { lat: number; lng: number; label?: string } | null) => void;
   listPanelOpen: boolean;
   setListPanelOpen: (open: boolean) => void;
   listFilterMode: 'viewport' | 'all';

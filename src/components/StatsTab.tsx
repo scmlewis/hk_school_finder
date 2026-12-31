@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import {
   Bar,
   BarChart,
@@ -204,7 +205,13 @@ function DistrictChart({ data, color, valueLabel }: { data: ChartDatum[]; color:
 }
 
 const StatsTab: React.FC = () => {
-  const { schools, filteredSchools, language } = useStore();
+  const { schools, filteredSchools, language } = useStore(
+    useShallow((s) => ({
+      schools: s.schools,
+      filteredSchools: s.filteredSchools,
+      language: s.language,
+    }))
+  );
   const [useFiltered, setUseFiltered] = useState(false);
   const [selectedLevels, setSelectedLevels] = useState<Array<'KINDERGARTEN' | 'PRIMARY' | 'SECONDARY'>>([
     'KINDERGARTEN',
@@ -334,9 +341,10 @@ const StatsTab: React.FC = () => {
             <div className="inline-flex items-center bg-surface-container border border-white/8 rounded-xl p-1 gap-0.5">
               <button
                 type="button"
+                aria-pressed={!useFiltered}
                 onClick={() => setUseFiltered(false)}
                 className={cn(
-                  'px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer',
+                  'min-h-8 px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer',
                   !useFiltered
                     ? 'bg-primary text-on-primary font-semibold'
                     : 'text-on-surface-variant hover:text-on-surface'
@@ -346,9 +354,10 @@ const StatsTab: React.FC = () => {
               </button>
               <button
                 type="button"
+                aria-pressed={useFiltered}
                 onClick={() => setUseFiltered(true)}
                 className={cn(
-                  'px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer',
+                  'min-h-8 px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer',
                   useFiltered
                     ? 'bg-primary text-on-primary font-semibold'
                     : 'text-on-surface-variant hover:text-on-surface'
@@ -366,9 +375,10 @@ const StatsTab: React.FC = () => {
                   <button
                     key={option.key}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => toggleLevel(option.key)}
                     className={cn(
-                      'px-3 py-1.5 rounded-xl text-xs font-medium border transition-all cursor-pointer active:scale-[0.98]',
+                      'min-h-8 px-3 py-1.5 rounded-xl text-xs font-medium border transition-all cursor-pointer active:scale-[0.98]',
                       active
                         ? 'bg-primary/15 border-primary/40 text-primary font-semibold'
                         : 'bg-surface-container border-white/8 text-on-surface-variant hover:text-on-surface'
@@ -383,8 +393,17 @@ const StatsTab: React.FC = () => {
         </div>
 
         {filteredStatsSchools.length === 0 ? (
-          <div className={`${cardClass} p-10 text-center`}>
+          <div className={`${cardClass} p-10 text-center space-y-3`}>
             <p className="text-sm text-on-surface-variant">{t.empty}</p>
+            {useFiltered && (
+              <button
+                type="button"
+                onClick={() => setUseFiltered(false)}
+                className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-semibold cursor-pointer hover:brightness-110 transition-all"
+              >
+                {t.scopeAll}
+              </button>
+            )}
           </div>
         ) : (
           <>

@@ -13,7 +13,7 @@
   --color-surface-container-highest: #293241;
 
   --color-on-surface: #eef2f6;
-  --color-on-surface-variant: #9aa5b4;
+  --color-on-surface-variant: #a6b2c2;
 
   /* Calibrated single primary accent (Jade Teal, <80% saturation) */
   --color-primary: #4fd1c5;
@@ -21,11 +21,12 @@
   --color-primary-container: #113a38;
   --color-on-primary-container: #99f6e4;
 
-  /* Secondary / status container tokens (previously undefined in FilterBar) */
+  /* Secondary / status container tokens */
   --color-secondary-container: #1a3338;
   --color-on-secondary-container: #99e2e8;
 
-  --color-outline: #64748b;
+  /* WCAG AA compliant muted label/outline token (>= 4.8:1 on container-high) */
+  --color-outline: #8b98a8;
   --color-outline-variant: #2a3441;
 
   --color-error: #fca5a5;
@@ -48,23 +49,35 @@
     scroll-behavior: smooth;
   }
 
+  ::selection {
+    background: color-mix(in srgb, var(--color-primary) 28%, transparent);
+    color: var(--color-on-surface);
+  }
+
+  input, textarea {
+    caret-color: var(--color-primary);
+  }
+
+  a {
+    text-underline-offset: 3px;
+  }
+
   button:focus-visible,
   a:focus-visible,
-  input:focus-visible {
+  input:focus-visible,
+  select:focus-visible,
+  [tabindex]:focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
   }
 }
 
-/* Frosted elevated surface for floating map panels */
+/* Frosted surface for floating map panels (single-elevation: hairline border without stacked heavy drop-shadow) */
 .glass-panel {
-  background: color-mix(in srgb, var(--color-surface-container) 88%, transparent);
+  background: color-mix(in srgb, var(--color-surface-container) 90%, transparent);
   backdrop-filter: blur(18px) saturate(140%);
   -webkit-backdrop-filter: blur(18px) saturate(140%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow:
-    0 12px 32px -4px rgba(4, 8, 15, 0.65),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.11);
 }
 
 @media (prefers-reduced-transparency: reduce) {
@@ -114,15 +127,13 @@
 }
 
 .school-popup .maplibregl-popup-content {
-  background: color-mix(in srgb, var(--color-surface-container) 94%, transparent) !important;
+  background: color-mix(in srgb, var(--color-surface-container) 95%, transparent) !important;
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
   padding: 0 !important;
-  box-shadow:
-    0 12px 28px rgba(4, 8, 15, 0.6),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  box-shadow: none;
 }
 
 .school-popup .maplibregl-popup-close-button {
@@ -173,7 +184,10 @@
   }
 }
 
-/* Disciplined z-index utility */
+/* Disciplined z-index scale */
+.z-35 {
+  z-index: 35;
+}
 .z-45 {
   z-index: 45;
 }

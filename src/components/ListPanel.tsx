@@ -1,13 +1,14 @@
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { List } from 'react-window';
-import { motion } from 'motion/react';
+import { motion, useDragControls } from 'motion/react';
+import { useShallow } from 'zustand/react/shallow';
 import { X, School as SchoolIcon, MapPin, List as ListIcon } from 'lucide-react';
 import { useStore } from '../store';
 import { School } from '../types';
 import SchoolCard from './SchoolCard';
 import { cn } from '../utils';
 
-const CARD_HEIGHT = 94;
+const CARD_HEIGHT = 110;
 const PANEL_WIDTH = 352;
 
 interface SchoolRowProps {
@@ -38,12 +39,14 @@ function ListContent({
   totalCount,
   t,
   onClose,
+  onResetFilters,
 }: {
   availableHeight: number;
   filteredSchools: any[];
   totalCount: number;
   t: {
     noResults: string;
+    resetFilters: string;
     schools: string;
     title: string;
     showing: string;
@@ -53,8 +56,17 @@ function ListContent({
     all: string;
   };
   onClose: () => void;
+  onResetFilters: () => void;
 }) {
-  const { selectedSchool, setSelectedSchool, listFilterMode, setListFilterMode } = useStore();
+  const { selectedSchool, setSelectedSchool, listFilterMode, setListFilterMode } = useStore(
+    useShallow((s) => ({
+      selectedSchool: s.selectedSchool,
+      setSelectedSchool: s.setSelectedSchool,
+      listFilterMode: s.listFilterMode,
+      setListFilterMode: s.setListFilterMode,
+    }))
+  );
+
   const listRef = useRef<{
     element: HTMLDivElement | null;
     scrollToRow: (config: { align?: string; behavior?: string; index: number }) => void;
@@ -73,8 +85,12 @@ function ListContent({
   const handleSchoolClick = useCallback(
     (school: any) => {
       setSelectedSchool(school);
+      // On mobile, close the list drawer so BottomSheet opens cleanly without overlap
+      if (typeof window !== 'undefined' && window.innerWidth < 768) {
+        onClose();
+      }
     },
-    [setSelectedSchool]
+    [setSelectedSchool, onClose]
   );
 
   const selectedSchoolId = selectedSchool?.['School No.'] ?? null;
@@ -93,7 +109,7 @@ function ListContent({
     <div className="flex flex-col h-full">
       <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between flex-shrink-0 bg-surface-container-low/60">
         <div className="flex items-center gap-2">
-          <SchoolIcon className="w-4 h-4 text-primary" />
+          <SchoolIcon className="w-4 h-4 text-primary" aria-hidden="true" />
           <p className="text-sm font-semibold text-on-surface tracking-tight">{t.title}</p>
         </div>
         <div className="flex items-center gap-1.5">
@@ -101,39 +117,43 @@ function ListContent({
             <button
               type="button"
               onClick={() => setListFilterMode('viewport')}
+              aria-pressed={listFilterMode === 'viewport'}
+              aria-label={t.viewport}
               className={cn(
-                'px-2 py-1 rounded-lg text-[11px] font-medium transition-all flex items-center gap-1 cursor-pointer',
+                'min-h-7 px-2 py-1 rounded-lg text-[11px] font-medium transition-all flex items-center gap-1 cursor-pointer',
                 listFilterMode === 'viewport'
                   ? 'bg-primary text-on-primary font-semibold'
                   : 'text-on-surface-variant hover:text-on-surface'
               )}
               title={t.viewport}
             >
-              <MapPin className="w-3 h-3" />
+              <MapPin className="w-3 h-3" aria-hidden="true" />
               <span className="hidden sm:inline">{t.viewport}</span>
             </button>
             <button
               type="button"
               onClick={() => setListFilterMode('all')}
+              aria-pressed={listFilterMode === 'all'}
+              aria-label={t.all}
               className={cn(
-                'px-2 py-1 rounded-lg text-[11px] font-medium transition-all flex items-center gap-1 cursor-pointer',
+                'min-h-7 px-2 py-1 rounded-lg text-[11px] font-medium transition-all flex items-center gap-1 cursor-pointer',
                 listFilterMode === 'all'
                   ? 'bg-primary text-on-primary font-semibold'
                   : 'text-on-surface-variant hover:text-on-surface'
               )}
               title={t.all}
             >
-              <ListIcon className="w-3 h-3" />
+              <ListIcon className="w-3 h-3" aria-hidden="true" />
               <span className="hidden sm:inline">{t.all}</span>
             </button>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-white/10 text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-lg hover:bg-white/10 text-on-surface-variant hover:text-on-surface transition-colors flex items-center justify-center cursor-pointer"
             aria-label={t.close}
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -148,9 +168,16 @@ function ListContent({
 
       <div className="flex-1 overflow-hidden pt-2">
         {filteredSchools.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full px-6 gap-2 text-center">
-            <SchoolIcon className="w-8 h-8 text-outline" />
+          <div className="flex flex-col items-center justify-center h-full px-6 gap-3 text-center">
+            <SchoolIcon className="w-8 h-8 text-outline" aria-hidden="true" />
             <p className="text-sm text-on-surface-variant">{t.noResults}</p>
+            <button
+              type="button"
+              onClick={onResetFilters}
+              className="px-3.5 py-2 rounded-xl bg-surface-container-high hover:bg-surface-container-highest border border-white/10 text-xs font-medium text-on-surface transition-colors cursor-pointer"
+            >
+              {t.resetFilters}
+            </button>
           </div>
         ) : (
           <List
@@ -168,9 +195,31 @@ function ListContent({
 }
 
 export default function ListPanel() {
-  const { filteredSchools, language, setListPanelOpen, mapBounds, listFilterMode } = useStore();
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [containerHeight, setContainerHeight] = useState(600);
+  const {
+    filteredSchools,
+    language,
+    setListPanelOpen,
+    mapBounds,
+    listFilterMode,
+    setListFilterMode,
+    clearFilters,
+  } = useStore(
+    useShallow((s) => ({
+      filteredSchools: s.filteredSchools,
+      language: s.language,
+      setListPanelOpen: s.setListPanelOpen,
+      mapBounds: s.mapBounds,
+      listFilterMode: s.listFilterMode,
+      setListFilterMode: s.setListFilterMode,
+      clearFilters: s.clearFilters,
+    }))
+  );
+
+  const desktopRef = useRef<HTMLDivElement>(null);
+  const mobileRef = useRef<HTMLDivElement>(null);
+  const dragControls = useDragControls();
+  const [desktopHeight, setDesktopHeight] = useState(600);
+  const [mobileHeight, setMobileHeight] = useState(420);
 
   const dedupedSchools = useMemo(() => {
     const seen = new Map<string, School>();
@@ -199,19 +248,32 @@ export default function ListPanel() {
   }, [dedupedSchools, listFilterMode, mapBounds]);
 
   useEffect(() => {
-    const updateHeight = () => {
-      if (containerRef.current) {
-        setContainerHeight(containerRef.current.clientHeight);
-      }
-    };
-    updateHeight();
-    window.addEventListener('resize', updateHeight);
-    return () => window.removeEventListener('resize', updateHeight);
+    const observers: ResizeObserver[] = [];
+    if (desktopRef.current) {
+      const ro = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          if (entry.contentRect.height > 0) setDesktopHeight(entry.contentRect.height);
+        }
+      });
+      ro.observe(desktopRef.current);
+      observers.push(ro);
+    }
+    if (mobileRef.current) {
+      const ro = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          if (entry.contentRect.height > 0) setMobileHeight(entry.contentRect.height - 28);
+        }
+      });
+      ro.observe(mobileRef.current);
+      observers.push(ro);
+    }
+    return () => observers.forEach((o) => o.disconnect());
   }, []);
 
   const t = language === 'zh'
     ? {
         noResults: '沒有符合條件的學校',
+        resetFilters: '顯示全部學校',
         schools: '所學校',
         title: '學校列表',
         showing: '顯示',
@@ -222,6 +284,7 @@ export default function ListPanel() {
       }
     : {
         noResults: 'No schools match your filters',
+        resetFilters: 'Show all schools',
         schools: 'schools',
         title: 'Schools',
         showing: 'Showing',
@@ -231,34 +294,42 @@ export default function ListPanel() {
         all: 'All',
       };
 
-  const handleClose = () => setListPanelOpen(false);
+  const handleClose = useCallback(() => setListPanelOpen(false), [setListPanelOpen]);
+  const handleResetFilters = useCallback(() => {
+    clearFilters();
+    setListFilterMode('all');
+  }, [clearFilters, setListFilterMode]);
 
   return (
     <>
       {/* Desktop: floating right panel */}
       <aside
-        ref={containerRef}
+        ref={desktopRef}
         aria-label={t.title}
-        className="hidden md:flex fixed top-[68px] right-3 bottom-3 z-40 glass-panel rounded-2xl flex-col overflow-hidden"
+        className="hidden md:flex fixed top-[68px] right-3 bottom-3 z-35 glass-panel rounded-2xl flex-col overflow-hidden"
         style={{ width: PANEL_WIDTH }}
       >
         <ListContent
-          availableHeight={containerHeight}
+          availableHeight={desktopHeight}
           filteredSchools={displayedSchools}
           totalCount={dedupedSchools.length}
           t={t}
           onClose={handleClose}
+          onResetFilters={handleResetFilters}
         />
       </aside>
 
-      {/* Mobile: bottom drawer */}
+      {/* Mobile: bottom drawer (z-35 so BottomSheet backdrop z-40 & sheet z-50 layer cleanly above) */}
       <motion.aside
+        ref={mobileRef}
         aria-label={t.title}
         initial={{ y: '100%' }}
         animate={{ y: 0 }}
         exit={{ y: '100%' }}
         transition={{ type: 'spring', damping: 28, stiffness: 280 }}
         drag="y"
+        dragListener={false}
+        dragControls={dragControls}
         dragConstraints={{ top: 0, bottom: 0 }}
         dragElastic={0.2}
         onDragEnd={(_, info) => {
@@ -266,17 +337,21 @@ export default function ListPanel() {
             handleClose();
           }
         }}
-        className="md:hidden fixed bottom-0 left-0 right-0 glass-panel rounded-t-2xl border-b-0 flex flex-col h-[62dvh] z-45 overflow-hidden"
+        className="md:hidden fixed bottom-0 left-0 right-0 glass-panel rounded-t-2xl border-b-0 flex flex-col h-[62dvh] z-35 overflow-hidden"
       >
-        <div className="flex justify-center py-2 flex-shrink-0">
-          <div className="w-10 h-1 bg-white/20 rounded-full" />
+        <div
+          onPointerDown={(e) => dragControls.start(e)}
+          className="flex justify-center py-2.5 flex-shrink-0 cursor-grab active:cursor-grabbing touch-none"
+        >
+          <div className="w-10 h-1 bg-white/25 rounded-full" />
         </div>
         <ListContent
-          availableHeight={Math.floor((typeof window !== 'undefined' ? window.innerHeight : 700) * 0.62) - 24}
+          availableHeight={mobileHeight}
           filteredSchools={displayedSchools}
           totalCount={dedupedSchools.length}
           t={t}
           onClose={handleClose}
+          onResetFilters={handleResetFilters}
         />
       </motion.aside>
     </>

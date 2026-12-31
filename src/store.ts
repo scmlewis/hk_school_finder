@@ -107,10 +107,7 @@ export const useStore = create<AppState>()(persist((set) => ({
     distanceFilter: distance,
     filteredSchools: filterSchools(state.schools, getFilterOptions({ ...state, distanceFilter: distance }))
   })),
-  setMapZoom: (zoom) => set((state) => ({
-    mapZoom: zoom,
-    filteredSchools: filterSchools(state.schools, getFilterOptions({ ...state, mapZoom: zoom }))
-  })),
+  setMapZoom: (zoom) => set({ mapZoom: zoom }),
   setLanguage: (lang) => set({ language: lang }),
   setGenderFilter: (gender) => set((state) => ({
     genderFilter: gender,
@@ -256,17 +253,7 @@ function filterSchools(
   const lowerQuery = opts.query.trim().toLowerCase();
   const hasQuery = lowerQuery.length > 0;
 
-  // Zoom rule still overrides level selection for broad map views.
-  let effectiveLevels = opts.levels;
-  // Only apply zoom-based level fallback when the user has not customized levels
-  const isDefaultLevelSelection = opts.levels.length === 3 && opts.levels.includes('PRIMARY') && opts.levels.includes('SECONDARY') && opts.levels.includes('KINDERGARTEN');
-  if (isDefaultLevelSelection) {
-    if (opts.mapZoom < 12) {
-      effectiveLevels = ['PRIMARY'];
-    } else if (opts.mapZoom < 15) {
-      effectiveLevels = ['PRIMARY', 'SECONDARY'];
-    }
-  }
+  const effectiveLevels = opts.levels;
   const hasLevelFilter = effectiveLevels.length > 0;
   const shouldCheckDistance = !!opts.distanceFilter && !!opts.userLocation;
   

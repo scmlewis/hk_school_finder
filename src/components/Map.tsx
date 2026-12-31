@@ -3,10 +3,15 @@ import maplibregl, { GeoJSONSource } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import axios from 'axios';
 import { Plus, Minus, Crosshair, RotateCcw } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../store';
 import { SCHOOL_NET_GEOJSON_URL } from '../services';
 import { School } from '../types';
 import { cn, getSchoolNameByLanguage, getSchoolSecondaryNameByLanguage, getSchoolDistrictByLanguage, getSchoolFinancingByLanguage, localizeDistrictValue, localizeFinancingValue } from '../utils';
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
 
 type SchoolFeature = GeoJSON.Feature<GeoJSON.Point, {
   schoolId: string;
@@ -40,9 +45,11 @@ const Map: React.FC = () => {
   const schoolsById = useRef<Record<string, School>>({});
   const [isMapLoaded, setIsMapLoaded] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
+  const [geoToast, setGeoToast] = useState<string | null>(null);
   const mapReady = useRef(false);
   const currentPopup = useRef<maplibregl.Popup | null>(null);
   const hoverPopup = useRef<maplibregl.Popup | null>(null);
+  const lastHoveredPopupId = useRef<string | null>(null);
   const selectedSchoolRef = useRef<School | null>(null);
   const lastZoomBucketRef = useRef<number | null>(null);
   const languageRef = useRef<'en' | 'zh'>('en');
@@ -59,7 +66,21 @@ const Map: React.FC = () => {
     setUserLocation,
     listPanelOpen,
     language,
-  } = useStore();
+  } = useStore(
+    useShallow((s) => ({
+      filteredSchools: s.filteredSchools,
+      setSelectedSchool: s.setSelectedSchool,
+      selectedSchool: s.selectedSchool,
+      hoveredSchoolId: s.hoveredSchoolId,
+      setActiveSchoolNet: s.setActiveSchoolNet,
+      activeSchoolNet: s.activeSchoolNet,
+      setMapZoom: s.setMapZoom,
+      setMapBounds: s.setMapBounds,
+      setUserLocation: s.setUserLocation,
+      listPanelOpen: s.listPanelOpen,
+      language: s.language,
+    }))
+  );
 
   useEffect(() => {
     selectedSchoolRef.current = selectedSchool;
@@ -210,11 +231,11 @@ const Map: React.FC = () => {
             type: 'fill',
             source: 'school-nets',
             paint: {
-              'fill-color': '#80cbc4',
+              'fill-color': '#4fd1c5',
               'fill-opacity': [
                 'case',
                 ['boolean', ['feature-state', 'active'], false],
-                0.16,
+                0.18,
                 0,
               ],
             },
@@ -225,18 +246,46 @@ const Map: React.FC = () => {
             type: 'line',
             source: 'school-nets',
             paint: {
-              'line-color': '#80cbc4',
+              'line-color': '#4fd1c5',
               'line-width': [
                 'case',
                 ['boolean', ['feature-state', 'active'], false],
-                2,
-                0.5,
+                2.2,
+                0.75,
               ],
               'line-opacity': [
                 'case',
                 ['boolean', ['feature-state', 'active'], false],
-                0.9,
-                0.2,
+                0.95,
+                0.3,
+              ],
+            },
+          });
+
+          map.current.addLayer({
+            id: 'school-nets-labels',
+            type: 'symbol',
+            source: 'school-nets',
+            minzoom: 11.5,
+            layout: {
+              'text-field': [
+                'concat',
+                'Net ',
+                ['coalesce', ['get', 'NET_ID'], ['get', 'Net_ID'], ['get', 'NET_NO'], ''],
+              ],
+              'text-font': ['Open Sans Bold'],
+              'text-size': 11,
+              'text-allow-overlap': false,
+            },
+            paint: {
+              'text-color': '#99f6e4',
+              'text-halo-color': '#0c0f14',
+              'text-halo-width': 1.5,
+              'text-opacity': [
+                'case',
+                ['boolean', ['feature-state', 'active'], false],
+                1,
+                0.6,
               ],
             },
           });
@@ -258,7 +307,7 @@ const Map: React.FC = () => {
             source: SCHOOLS_SOURCE_ID,
             filter: ['has', 'point_count'],
             paint: {
-              'circle-color': '#005048',
+              'circle-color': '#113a38',
               'circle-radius': [
                 'step',
                 ['get', 'point_count'],
@@ -268,8 +317,8 @@ const Map: React.FC = () => {
                 250,
                 24,
               ],
-              'circle-opacity': 0.82,
-              'circle-stroke-color': '#80cbc4',
+              'circle-opacity': 0.88,
+              'circle-stroke-color': '#4fd1c5',
               'circle-stroke-width': 2,
             },
           });
@@ -368,40 +417,27 @@ const Map: React.FC = () => {
               .setLngLat(coordinates)
               .setDOMContent(createPopupContent(school, languageRef.current))
               .addTo(map.current);
-
-            map.current.flyTo({
-              center: coordinates,
-              zoom: Math.max(map.current.getZoom(), 16),
-              duration: 1200,
-              curve: 1.5,
-              easing: (t) => 1 - Math.pow(1 - t, 3),
-              offset: getSelectionOffset(),
-            });
-          });
-
-          map.current.on('mousemove', SCHOOL_POINTS_LAYER_ID, () => {
-            if (!map.current) return;
-            map.current.getCanvas().style.cursor = 'pointer';
-          });
-
-          map.current.on('mouseenter', SCHOOL_POINTS_LAYER_ID, () => {
-            if (!map.current || selectedSchoolRef.current) return;
-            hoverPopup.current = new maplibregl.Popup({
-              offset: [0, -10],
-              closeButton: false,
-              closeOnClick: false,
-              className: 'school-popup',
-            });
           });
 
           map.current.on('mousemove', SCHOOL_POINTS_LAYER_ID, (e) => {
-            if (!map.current || selectedSchoolRef.current || !e.features?.length) return;
+            if (!map.current) return;
+            map.current.getCanvas().style.cursor = 'pointer';
+            if (selectedSchoolRef.current || !e.features?.length) return;
+
             const feature = e.features[0] as maplibregl.MapGeoJSONFeature;
             const schoolId = String(feature.properties?.schoolId || '');
+            if (!schoolId) return;
+
+            const coordinates = (feature.geometry as GeoJSON.Point).coordinates as [number, number];
+            if (lastHoveredPopupId.current === schoolId && hoverPopup.current) {
+              hoverPopup.current.setLngLat(coordinates);
+              return;
+            }
+
             const school = schoolsById.current[schoolId];
             if (!school) return;
 
-            const coordinates = (feature.geometry as GeoJSON.Point).coordinates as [number, number];
+            lastHoveredPopupId.current = schoolId;
             if (!hoverPopup.current) {
               hoverPopup.current = new maplibregl.Popup({
                 offset: [0, -10],
@@ -421,6 +457,7 @@ const Map: React.FC = () => {
             if (map.current) {
               map.current.getCanvas().style.cursor = '';
             }
+            lastHoveredPopupId.current = null;
             if (hoverPopup.current) {
               hoverPopup.current.remove();
               hoverPopup.current = null;
@@ -547,8 +584,8 @@ const Map: React.FC = () => {
       map.current.flyTo({
         center: [lng, lat],
         zoom: Math.max(map.current.getZoom(), 16),
-        duration: 1200,
-        curve: 1.5,
+        duration: prefersReducedMotion() ? 0 : 650,
+        curve: 1.4,
         easing: (t) => 1 - Math.pow(1 - t, 3),
         offset: getSelectionOffset(),
       });
@@ -574,11 +611,11 @@ const Map: React.FC = () => {
   }, [selectedSchool]);
 
   const handleZoomIn = () => {
-    map.current?.zoomIn({ duration: 220 });
+    map.current?.zoomIn({ duration: prefersReducedMotion() ? 0 : 200 });
   };
 
   const handleZoomOut = () => {
-    map.current?.zoomOut({ duration: 220 });
+    map.current?.zoomOut({ duration: prefersReducedMotion() ? 0 : 200 });
   };
 
   const handleResetView = () => {
@@ -586,12 +623,22 @@ const Map: React.FC = () => {
     map.current?.flyTo({
       center: [114.1694, 22.3191],
       zoom: 11,
-      duration: 700,
+      duration: prefersReducedMotion() ? 0 : 600,
     });
   };
 
+  useEffect(() => {
+    if (!geoToast) return;
+    const timer = setTimeout(() => setGeoToast(null), 3500);
+    return () => clearTimeout(timer);
+  }, [geoToast]);
+
   const handleLocateMe = () => {
-    if (!navigator.geolocation || isLocating) return;
+    if (!navigator.geolocation) {
+      setGeoToast(language === 'zh' ? '此瀏覽器不支援定位功能' : 'Geolocation is not supported by this browser.');
+      return;
+    }
+    if (isLocating) return;
     setIsLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
@@ -600,12 +647,21 @@ const Map: React.FC = () => {
         map.current?.flyTo({
           center: [longitude, latitude],
           zoom: 15,
-          duration: 900,
+          duration: prefersReducedMotion() ? 0 : 700,
         });
         setIsLocating(false);
       },
-      () => {
+      (err) => {
         setIsLocating(false);
+        setGeoToast(
+          err.code === err.PERMISSION_DENIED
+            ? language === 'zh'
+              ? '請允許瀏覽器存取位置權限'
+              : 'Location permission denied. Enable access in browser settings.'
+            : language === 'zh'
+            ? '無法取得目前位置，請稍後再試'
+            : 'Unable to determine your location. Please try again.'
+        );
       },
       { enableHighAccuracy: true, timeout: 8000 }
     );
@@ -615,11 +671,21 @@ const Map: React.FC = () => {
     <div className="w-full h-full relative">
       <div ref={mapContainer} className="w-full h-full" />
 
+      {geoToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-20 right-3 z-40 glass-panel rounded-xl px-3.5 py-2 text-xs font-medium text-error max-w-xs"
+        >
+          {geoToast}
+        </div>
+      )}
+
       {/* Floating Interactive Map Controls Dock */}
       <div
         className={cn(
-          'fixed bottom-4 z-30 flex flex-col gap-1.5 transition-all duration-200',
-          listPanelOpen ? 'right-3 md:right-[372px]' : 'right-3'
+          'fixed bottom-4 z-30 flex flex-col gap-2 transition-all duration-200',
+          listPanelOpen ? 'hidden md:flex md:right-[372px]' : 'right-3'
         )}
       >
         <button
@@ -628,9 +694,9 @@ const Map: React.FC = () => {
           disabled={isLocating}
           aria-label={language === 'zh' ? '定位我的位置' : 'Locate me'}
           title={language === 'zh' ? '定位我的位置' : 'Locate me'}
-          className="glass-panel w-10 h-10 rounded-xl flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-surface-container-high transition-all cursor-pointer active:scale-[0.95] disabled:opacity-60"
+          className="glass-panel w-11 h-11 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-surface-container-high transition-all cursor-pointer active:scale-[0.95] disabled:opacity-60"
         >
-          <Crosshair className={cn('w-4 h-4', isLocating && 'animate-spin text-primary')} />
+          <Crosshair className={cn('w-4 h-4', isLocating && 'animate-spin text-primary')} aria-hidden="true" />
         </button>
 
         <div className="glass-panel rounded-xl flex flex-col overflow-hidden divide-y divide-white/8">
@@ -639,27 +705,27 @@ const Map: React.FC = () => {
             onClick={handleZoomIn}
             aria-label={language === 'zh' ? '放大地圖' : 'Zoom in'}
             title={language === 'zh' ? '放大' : 'Zoom in'}
-            className="w-10 h-9 flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-white/6 transition-colors cursor-pointer active:scale-[0.95]"
+            className="w-11 h-10 sm:w-10 sm:h-9 flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-white/6 transition-colors cursor-pointer active:scale-[0.95]"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4" aria-hidden="true" />
           </button>
           <button
             type="button"
             onClick={handleZoomOut}
             aria-label={language === 'zh' ? '縮小地圖' : 'Zoom out'}
             title={language === 'zh' ? '縮小' : 'Zoom out'}
-            className="w-10 h-9 flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-white/6 transition-colors cursor-pointer active:scale-[0.95]"
+            className="w-11 h-10 sm:w-10 sm:h-9 flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-white/6 transition-colors cursor-pointer active:scale-[0.95]"
           >
-            <Minus className="w-4 h-4" />
+            <Minus className="w-4 h-4" aria-hidden="true" />
           </button>
           <button
             type="button"
             onClick={handleResetView}
             aria-label={language === 'zh' ? '重設香港視角' : 'Reset HK view'}
             title={language === 'zh' ? '重設香港視角' : 'Reset HK view'}
-            className="w-10 h-9 flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-white/6 transition-colors cursor-pointer active:scale-[0.95]"
+            className="w-11 h-10 sm:w-10 sm:h-9 flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-white/6 transition-colors cursor-pointer active:scale-[0.95]"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
+            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </div>
       </div>

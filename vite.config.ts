@@ -16,7 +16,8 @@ export default defineConfig({
         name: 'HK School Finder',
         short_name: 'HKSchools',
         description: 'Hong Kong School Map & Commute Finder',
-        theme_color: '#ffffff',
+        theme_color: '#0c0f14',
+        background_color: '#0c0f14',
         icons: [
           {
             src: './icon-192.png',
@@ -44,6 +45,7 @@ export default defineConfig({
         manualChunks(id: string) {
           if (id.includes('node_modules')) {
             if (id.includes('maplibre-gl')) return 'vendor-maplibre';
+            if (id.includes('recharts') || id.includes('d3-')) return 'vendor-charts';
             return 'vendor';
           }
         }
